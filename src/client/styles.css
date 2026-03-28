@@ -582,6 +582,23 @@ h1, h2 { margin: 0; font-weight: 700; letter-spacing: -0.02em; }
   flex-shrink: 0;
 }
 
+.layerAlignGrid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-width: 220px;
+}
+
+.layerAlignGrid .toolBtnIcon {
+  width: 34px;
+  height: 30px;
+}
+
+.layerAlignGrid .toolBtnIcon svg {
+  width: 16px;
+  height: 16px;
+}
+
 .viewport {
   position: absolute;
   left: 0;

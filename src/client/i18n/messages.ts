@@ -89,6 +89,29 @@ export const EN_MESSAGES = {
   "layer.forwardTitle": "Bring forward — ⌘] / Ctrl+]",
   "layer.backwardTitle": "Send backward — ⌘[ / Ctrl+[",
 
+  "layer.alignTop": "Align top",
+  "layer.alignTopTitle": "Align tops of selected items to the topmost edge",
+  "layer.alignBottom": "Align bottom",
+  "layer.alignBottomTitle":
+    "Align bottoms of selected items to the bottommost edge",
+  "layer.alignLeft": "Align left",
+  "layer.alignLeftTitle":
+    "Align left edges of selected items to the leftmost edge",
+  "layer.alignRight": "Align right",
+  "layer.alignRightTitle":
+    "Align right edges of selected items to the rightmost edge",
+  "layer.centerH": "Center H",
+  "layer.centerHTitle": "Center selected items horizontally as a group",
+  "layer.centerV": "Center V",
+  "layer.centerVTitle": "Center selected items vertically as a group",
+  "layer.distributeH": "Distribute H",
+  "layer.distributeHTitle":
+    "Equal horizontal spacing between items (three or more)",
+  "layer.distributeV": "Distribute V",
+  "layer.distributeVTitle":
+    "Equal vertical spacing between items (three or more)",
+  "layer.alignGroupAria": "Align and distribute selection",
+
   "canvas.aria": "Whiteboard canvas",
   "canvas.copyLink": "Copy link",
   "canvas.copyLinkTitle": "Copy board URL — ⌘⇧L / Ctrl+⇧L",
@@ -212,6 +235,30 @@ export const FR_MESSAGES: Record<MessageKey, string> = {
   "layer.backward": "Derrière",
   "layer.forwardTitle": "Mettre au premier plan — ⌘] / Ctrl+]",
   "layer.backwardTitle": "Mettre en arrière-plan — ⌘[ / Ctrl+[",
+
+  "layer.alignTop": "Aligner haut",
+  "layer.alignTopTitle":
+    "Aligner les bords supérieurs sur le plus haut de la sélection",
+  "layer.alignBottom": "Aligner bas",
+  "layer.alignBottomTitle":
+    "Aligner les bords inférieurs sur le plus bas de la sélection",
+  "layer.alignLeft": "Aligner gauche",
+  "layer.alignLeftTitle":
+    "Aligner les bords gauches sur le plus à gauche de la sélection",
+  "layer.alignRight": "Aligner droite",
+  "layer.alignRightTitle":
+    "Aligner les bords droits sur le plus à droite de la sélection",
+  "layer.centerH": "Centrer H",
+  "layer.centerHTitle": "Centrer horizontalement le groupe sélectionné",
+  "layer.centerV": "Centrer V",
+  "layer.centerVTitle": "Centrer verticalement le groupe sélectionné",
+  "layer.distributeH": "Répartir H",
+  "layer.distributeHTitle":
+    "Espacement horizontal égal entre les éléments (au moins trois)",
+  "layer.distributeV": "Répartir V",
+  "layer.distributeVTitle":
+    "Espacement vertical égal entre les éléments (au moins trois)",
+  "layer.alignGroupAria": "Aligner et répartir la sélection",
 
   "canvas.aria": "Toile du tableau blanc",
   "canvas.copyLink": "Copier le lien",

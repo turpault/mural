@@ -216,6 +216,213 @@ function IconSnap(): JSX.Element {
   );
 }
 
+function IconAlignTop(): JSX.Element {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden={true}
+    >
+      <path d="M4 5h16" />
+      <rect x="7" y="8" width="10" height="12" rx="1" />
+    </svg>
+  );
+}
+
+function IconAlignBottom(): JSX.Element {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden={true}
+    >
+      <rect x="7" y="4" width="10" height="12" rx="1" />
+      <path d="M4 19h16" />
+    </svg>
+  );
+}
+
+function IconAlignLeft(): JSX.Element {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden={true}
+    >
+      <path d="M5 4v16" />
+      <rect x="8" y="6" width="12" height="12" rx="1" />
+    </svg>
+  );
+}
+
+function IconAlignRight(): JSX.Element {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden={true}
+    >
+      <rect x="4" y="6" width="12" height="12" rx="1" />
+      <path d="M19 4v16" />
+    </svg>
+  );
+}
+
+function IconCenterH(): JSX.Element {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden={true}
+    >
+      <path d="M12 4v16" />
+      <rect x="5" y="8" width="5" height="8" rx="0.5" />
+      <rect x="14" y="8" width="5" height="8" rx="0.5" />
+    </svg>
+  );
+}
+
+function IconCenterV(): JSX.Element {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden={true}
+    >
+      <path d="M4 12h16" />
+      <rect x="8" y="5" width="8" height="5" rx="0.5" />
+      <rect x="8" y="14" width="8" height="5" rx="0.5" />
+    </svg>
+  );
+}
+
+function IconDistributeH(): JSX.Element {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden={true}
+    >
+      <rect x="4" y="7" width="4" height="10" rx="0.5" />
+      <rect x="10" y="7" width="4" height="10" rx="0.5" />
+      <rect x="16" y="7" width="4" height="10" rx="0.5" />
+      <path d="M8 12h2M14 12h2" />
+    </svg>
+  );
+}
+
+function IconDistributeV(): JSX.Element {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden={true}
+    >
+      <rect x="7" y="4" width="10" height="4" rx="0.5" />
+      <rect x="7" y="10" width="10" height="4" rx="0.5" />
+      <rect x="7" y="16" width="10" height="4" rx="0.5" />
+      <path d="M12 8v2M12 14v2" />
+    </svg>
+  );
+}
+
+const LAYER_ALIGN_TOOLBAR: {
+  kind: AlignDistributeKind;
+  minSelected: 2 | 3;
+  labelKey: MessageKey;
+  titleKey: MessageKey;
+  Icon: () => JSX.Element;
+}[] = [
+  {
+    kind: "top",
+    minSelected: 2,
+    labelKey: "layer.alignTop",
+    titleKey: "layer.alignTopTitle",
+    Icon: IconAlignTop,
+  },
+  {
+    kind: "bottom",
+    minSelected: 2,
+    labelKey: "layer.alignBottom",
+    titleKey: "layer.alignBottomTitle",
+    Icon: IconAlignBottom,
+  },
+  {
+    kind: "left",
+    minSelected: 2,
+    labelKey: "layer.alignLeft",
+    titleKey: "layer.alignLeftTitle",
+    Icon: IconAlignLeft,
+  },
+  {
+    kind: "right",
+    minSelected: 2,
+    labelKey: "layer.alignRight",
+    titleKey: "layer.alignRightTitle",
+    Icon: IconAlignRight,
+  },
+  {
+    kind: "centerH",
+    minSelected: 2,
+    labelKey: "layer.centerH",
+    titleKey: "layer.centerHTitle",
+    Icon: IconCenterH,
+  },
+  {
+    kind: "centerV",
+    minSelected: 2,
+    labelKey: "layer.centerV",
+    titleKey: "layer.centerVTitle",
+    Icon: IconCenterV,
+  },
+  {
+    kind: "distributeH",
+    minSelected: 3,
+    labelKey: "layer.distributeH",
+    titleKey: "layer.distributeHTitle",
+    Icon: IconDistributeH,
+  },
+  {
+    kind: "distributeV",
+    minSelected: 3,
+    labelKey: "layer.distributeV",
+    titleKey: "layer.distributeVTitle",
+    Icon: IconDistributeV,
+  },
+];
+
 function IconExternalLink() {
   return (
     <svg
@@ -433,6 +640,96 @@ function snapResizeBoxToGrid(
     ny2 = ny + nh;
   }
   return { x: nx, y: ny, w: nw, h: nh };
+}
+
+type SelectionLayoutEntry = { id: string; x: number; y: number; w: number; h: number };
+
+type AlignDistributeKind =
+  | "top"
+  | "bottom"
+  | "left"
+  | "right"
+  | "centerH"
+  | "centerV"
+  | "distributeH"
+  | "distributeV";
+
+function bboxUnionFromBoxes(
+  items: { x: number; y: number; w: number; h: number }[],
+): { minX: number; minY: number; maxX: number; maxY: number } {
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  for (const r of items) {
+    minX = Math.min(minX, r.x);
+    minY = Math.min(minY, r.y);
+    maxX = Math.max(maxX, r.x + r.w);
+    maxY = Math.max(maxY, r.y + r.h);
+  }
+  return { minX, minY, maxX, maxY };
+}
+
+function collectSelectedLayout(
+  elements: BoardElement[],
+  selectedIds: string[],
+): SelectionLayoutEntry[] {
+  const out: SelectionLayoutEntry[] = [];
+  for (const id of selectedIds) {
+    const e = elements.find((x) => x.id === id);
+    if (e) out.push({ id: e.id, x: e.x, y: e.y, w: e.w, h: e.h });
+  }
+  return out;
+}
+
+function computeAlignDistributePositions(
+  kind: AlignDistributeKind,
+  items: SelectionLayoutEntry[],
+): Map<string, { x: number; y: number }> {
+  const m = new Map<string, { x: number; y: number }>();
+  if (items.length === 0) return m;
+  const u = bboxUnionFromBoxes(items);
+  const cx = (u.minX + u.maxX) / 2;
+  const cy = (u.minY + u.maxY) / 2;
+
+  if (kind === "top") {
+    for (const r of items) m.set(r.id, { x: r.x, y: u.minY });
+  } else if (kind === "bottom") {
+    for (const r of items) m.set(r.id, { x: r.x, y: u.maxY - r.h });
+  } else if (kind === "left") {
+    for (const r of items) m.set(r.id, { x: u.minX, y: r.y });
+  } else if (kind === "right") {
+    for (const r of items) m.set(r.id, { x: u.maxX - r.w, y: r.y });
+  } else if (kind === "centerH") {
+    for (const r of items) m.set(r.id, { x: cx - r.w / 2, y: r.y });
+  } else if (kind === "centerV") {
+    for (const r of items) m.set(r.id, { x: r.x, y: cy - r.h / 2 });
+  } else if (kind === "distributeH" && items.length >= 2) {
+    const sorted = [...items].sort((a, b) => a.x - b.x);
+    const leftEdge = sorted[0].x;
+    const rightEdge = sorted[sorted.length - 1].x + sorted[sorted.length - 1].w;
+    const sumW = sorted.reduce((s, r) => s + r.w, 0);
+    const n = sorted.length;
+    const gap = (rightEdge - leftEdge - sumW) / (n - 1);
+    let curX = leftEdge;
+    for (const r of sorted) {
+      m.set(r.id, { x: curX, y: r.y });
+      curX += r.w + gap;
+    }
+  } else if (kind === "distributeV" && items.length >= 2) {
+    const sorted = [...items].sort((a, b) => a.y - b.y);
+    const topEdge = sorted[0].y;
+    const bottomEdge = sorted[sorted.length - 1].y + sorted[sorted.length - 1].h;
+    const sumH = sorted.reduce((s, r) => s + r.h, 0);
+    const n = sorted.length;
+    const gap = (bottomEdge - topEdge - sumH) / (n - 1);
+    let curY = topEdge;
+    for (const r of sorted) {
+      m.set(r.id, { x: r.x, y: curY });
+      curY += r.h + gap;
+    }
+  }
+  return m;
 }
 
 function isCreationTool(t: ToolKind): boolean {
@@ -1394,6 +1691,37 @@ export function WhiteboardCanvas({
       sendOp({ kind: "update", id: node.id, patch: { z: minZ - 1 - i } });
     });
   }, [selectedIds, sendOp]);
+
+  const alignOrDistributeSelection = useCallback(
+    (kind: AlignDistributeKind) => {
+      const minNeed =
+        kind === "distributeH" || kind === "distributeV" ? 3 : 2;
+      if (selectedIds.length < minNeed) return;
+      if (
+        selectedIds.some((id) =>
+          isBoardElementLocked(elementsRef.current.find((e) => e.id === id)),
+        )
+      ) {
+        return;
+      }
+      const items = collectSelectedLayout(elementsRef.current, selectedIds);
+      if (items.length < minNeed) return;
+      const pos = computeAlignDistributePositions(kind, items);
+      const eps = 1e-6;
+      for (const [id, p] of pos) {
+        const node = elementsRef.current.find((e) => e.id === id);
+        if (!node || node.locked) continue;
+        if (
+          Math.abs(node.x - p.x) < eps &&
+          Math.abs(node.y - p.y) < eps
+        ) {
+          continue;
+        }
+        sendOp({ kind: "update", id, patch: { x: p.x, y: p.y } });
+      }
+    },
+    [selectedIds, sendOp],
+  );
 
   const copyLink = useCallback(async () => {
     try {
@@ -2579,6 +2907,30 @@ export function WhiteboardCanvas({
                     >
                       {t("layer.backward")}
                     </button>
+                  </div>
+                  <div
+                    className="toolGroup layerAlignGrid"
+                    role="group"
+                    aria-label={t("layer.alignGroupAria")}
+                  >
+                    {LAYER_ALIGN_TOOLBAR.map(
+                      ({ kind, minSelected, labelKey, titleKey, Icon }) => (
+                        <button
+                          key={kind}
+                          type="button"
+                          className="toolBtn toolBtnIcon"
+                          title={t(titleKey)}
+                          aria-label={t(labelKey)}
+                          disabled={
+                            selectedIds.length < minSelected ||
+                            selectionHasLocked
+                          }
+                          onClick={() => alignOrDistributeSelection(kind)}
+                        >
+                          <Icon />
+                        </button>
+                      ),
+                    )}
                   </div>
                 </div>
               </div>
