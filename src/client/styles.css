@@ -98,7 +98,43 @@ h1, h2 { margin: 0; font-weight: 700; letter-spacing: -0.02em; }
   font-variant-numeric: tabular-nums;
 }
 
-.toolGroup { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.toolGroup { display: flex; gap: 6px; flex-wrap: wrap; align-items: flex-end; }
+
+.toolbarLabel {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.toolbarSelect {
+  font: inherit;
+  font-size: 13px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: #0f1419;
+  color: var(--text);
+  min-width: 7rem;
+  cursor: pointer;
+}
+
+.toolbarSelectNarrow { min-width: 3.5rem; }
+
+.toolbarColor {
+  width: 38px;
+  height: 32px;
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #0f1419;
+  cursor: pointer;
+  flex-shrink: 0;
+}
 
 .toolBtn {
   padding: 8px 10px;

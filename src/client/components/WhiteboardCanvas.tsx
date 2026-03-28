@@ -18,7 +18,37 @@ const CURSOR_BY_HANDLE: Record<Handle, string> = {
 };
 
 const MIN_SIZE = 28;
-const POSTIT_COLORS = ["#fef08a", "#fecaca", "#bfdbfe", "#bbf7d0", "#e9d5ff"];
+
+const DEFAULT_TEXT_FONT = '"DM Sans", system-ui, sans-serif';
+
+const POSTIT_COLOR_OPTIONS: { value: string; label: string }[] = [
+  { value: "#fef08a", label: "Yellow" },
+  { value: "#fecaca", label: "Pink" },
+  { value: "#bfdbfe", label: "Blue" },
+  { value: "#bbf7d0", label: "Green" },
+  { value: "#e9d5ff", label: "Purple" },
+  { value: "#fed7aa", label: "Orange" },
+];
+
+const TEXT_FONT_OPTIONS: { value: string; label: string }[] = [
+  { value: DEFAULT_TEXT_FONT, label: "DM Sans" },
+  { value: "Georgia, serif", label: "Georgia" },
+  { value: "ui-monospace, monospace", label: "Monospace" },
+  { value: "system-ui, sans-serif", label: "System UI" },
+  { value: "Baskerville, 'Times New Roman', serif", label: "Baskerville" },
+];
+
+const TEXT_SIZES = [12, 14, 16, 18, 20, 24, 28, 32, 40, 48] as const;
+
+const TEXT_COLOR_OPTIONS: { value: string; label: string }[] = [
+  { value: "#e8eef7", label: "Light" },
+  { value: "#111827", label: "Dark" },
+  { value: "#5b8cff", label: "Blue" },
+  { value: "#f87171", label: "Red" },
+  { value: "#86efac", label: "Green" },
+  { value: "#fef08a", label: "Yellow" },
+  { value: "#e9d5ff", label: "Lilac" },
+];
 
 function clampScale(s: number) {
   return Math.min(3.2, Math.max(0.12, s));
@@ -100,23 +130,41 @@ function handleStyle(h: Handle): CSSProperties {
   return { left: `${lx}%`, top: `${ly}%` };
 }
 
-function withPreview(
+function displayEl(
   el: BoardElement,
-  preview: { id: string; x: number; y: number; w: number; h: number } | null,
+  resizePreview: { id: string; x: number; y: number; w: number; h: number } | null,
+  dragBox: { ids: string[]; dx: number; dy: number } | null,
 ): BoardElement {
-  if (!preview || preview.id !== el.id) return el;
-  return {
-    ...(el as object),
-    x: preview.x,
-    y: preview.y,
-    w: preview.w,
-    h: preview.h,
-  } as BoardElement;
+  let e = el;
+  if (resizePreview && resizePreview.id === el.id) {
+    e = {
+      ...(e as object),
+      x: resizePreview.x,
+      y: resizePreview.y,
+      w: resizePreview.w,
+      h: resizePreview.h,
+    } as BoardElement;
+  }
+  if (dragBox && dragBox.ids.includes(el.id)) {
+    e = {
+      ...(e as object),
+      x: e.x + dragBox.dx,
+      y: e.y + dragBox.dy,
+    } as BoardElement;
+  }
+  return e;
 }
 
 type Mode =
   | { kind: "pan"; sx: number; sy: number; vx: number; vy: number }
-  | { kind: "move"; id: string; ox: number; oy: number; w: number; h: number }
+  | {
+      kind: "move";
+      primaryId: string;
+      ox: number;
+      oy: number;
+      starts: Record<string, { x: number; y: number }>;
+      primaryStart: { x: number; y: number };
+    }
   | { kind: "resize"; id: string; handle: Handle; sx: number; sy: number; base: BoardElement }
   | { kind: "pen"; points: { x: number; y: number }[] };
 
@@ -136,16 +184,24 @@ export function WhiteboardCanvas({
 
   const [tool, setTool] = useState<ToolKind>("select");
   const [rectRounded, setRectRounded] = useState(true);
-  const [postitColorIx, setPostitColorIx] = useState(0);
+  const [postitColor, setPostitColor] = useState(POSTIT_COLOR_OPTIONS[0]!.value);
+  const [textFont, setTextFont] = useState(DEFAULT_TEXT_FONT);
+  const [textSize, setTextSize] = useState(20);
+  const [textColor, setTextColor] = useState("#e8eef7");
   const [view, setView] = useState<View>({ x: 80, y: 60, scale: 1 });
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [spaceDown, setSpaceDown] = useState(false);
-  const [preview, setPreview] = useState<{
+  const [resizePreview, setResizePreview] = useState<{
     id: string;
     x: number;
     y: number;
     w: number;
     h: number;
+  } | null>(null);
+  const [dragBox, setDragBox] = useState<{
+    ids: string[];
+    dx: number;
+    dy: number;
   } | null>(null);
 
   const modeRef = useRef<Mode | null>(null);
@@ -154,7 +210,7 @@ export function WhiteboardCanvas({
   const viewportRef = useRef<HTMLDivElement | null>(null);
   const rafM = useRef<number | null>(null);
   const rafR = useRef<number | null>(null);
-  const pendingMove = useRef<{ id: string; x: number; y: number } | null>(null);
+  const pendingMoves = useRef<Record<string, { x: number; y: number }>>({});
   const pendingResize = useRef<{
     id: string;
     x: number;
@@ -169,7 +225,26 @@ export function WhiteboardCanvas({
     [elements],
   );
 
-  const selected = sorted.find((e) => e.id === selectedId) ?? null;
+  const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);
+
+  useEffect(() => {
+    for (const id of selectedIds) {
+      const el = elementsRef.current.find((e) => e.id === id);
+      if (el?.type === "text") {
+        setTextFont(el.fontFamily ?? DEFAULT_TEXT_FONT);
+        setTextSize(el.fontSize);
+        setTextColor(el.color);
+        break;
+      }
+    }
+    for (const id of selectedIds) {
+      const el = elementsRef.current.find((e) => e.id === id);
+      if (el?.type === "postit") {
+        setPostitColor(el.color);
+        break;
+      }
+    }
+  }, [selectedIds]);
 
   const queueTextPatch = useCallback(
     (id: string, patch: Partial<BoardElement>) => {
@@ -184,11 +259,12 @@ export function WhiteboardCanvas({
   );
 
   const flushMove = useCallback(() => {
-    const p = pendingMove.current;
-    pendingMove.current = null;
+    const batch = { ...pendingMoves.current };
+    pendingMoves.current = {};
     rafM.current = null;
-    if (!p) return;
-    sendOp({ kind: "update", id: p.id, patch: { x: p.x, y: p.y } });
+    for (const [id, pos] of Object.entries(batch)) {
+      sendOp({ kind: "update", id, patch: { x: pos.x, y: pos.y } });
+    }
   }, [sendOp]);
 
   const flushResize = useCallback(() => {
@@ -205,7 +281,7 @@ export function WhiteboardCanvas({
 
   const scheduleMove = useCallback(
     (id: string, x: number, y: number) => {
-      pendingMove.current = { id, x, y };
+      pendingMoves.current = { ...pendingMoves.current, [id]: { x, y } };
       if (rafM.current == null) {
         rafM.current = requestAnimationFrame(flushMove);
       }
@@ -242,12 +318,15 @@ export function WhiteboardCanvas({
         setSpaceDown(true);
       }
       if (e.key === "Delete" || e.key === "Backspace") {
-        if (!selectedId) return;
+        if (selectedIds.length === 0) return;
         const t = e.target as HTMLElement;
-        if (t.tagName === "INPUT" || t.tagName === "TEXTAREA") return;
+        if (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT")
+          return;
         e.preventDefault();
-        sendOp({ kind: "delete", id: selectedId });
-        setSelectedId(null);
+        for (const id of selectedIds) {
+          sendOp({ kind: "delete", id });
+        }
+        setSelectedIds([]);
       }
     };
     const onKeyUp = (e: KeyboardEvent) => {
@@ -259,7 +338,7 @@ export function WhiteboardCanvas({
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("keyup", onKeyUp);
     };
-  }, [selectedId, sendOp]);
+  }, [selectedIds, sendOp]);
 
   useEffect(() => {
     const onMove = (e: PointerEvent) => {
@@ -276,10 +355,15 @@ export function WhiteboardCanvas({
       }
       const w = clientToWorld(e.clientX, e.clientY, rect, v);
       if (m.kind === "move") {
-        const nx = w.x - m.ox;
-        const ny = w.y - m.oy;
-        setPreview({ id: m.id, x: nx, y: ny, w: m.w, h: m.h });
-        scheduleMove(m.id, nx, ny);
+        const npx = w.x - m.ox;
+        const npy = w.y - m.oy;
+        const dx = npx - m.primaryStart.x;
+        const dy = npy - m.primaryStart.y;
+        const ids = Object.keys(m.starts);
+        setDragBox({ ids, dx, dy });
+        for (const [id, st] of Object.entries(m.starts)) {
+          scheduleMove(id, st.x + dx, st.y + dy);
+        }
         return;
       }
       if (m.kind === "resize") {
@@ -298,7 +382,7 @@ export function WhiteboardCanvas({
               }
             : { x: 0, y: 0, w: 0, h: 0 };
         const g = applyResize(m.handle, base, dx, dy);
-        setPreview({ id: m.id, x: g.x, y: g.y, w: g.w, h: g.h });
+        setResizePreview({ id: m.id, x: g.x, y: g.y, w: g.w, h: g.h });
         scheduleResize(m.id, g.x, g.y, g.w, g.h);
         return;
       }
@@ -309,7 +393,8 @@ export function WhiteboardCanvas({
     const onUp = () => {
       const m = modeRef.current;
       modeRef.current = null;
-      setPreview(null);
+      setResizePreview(null);
+      setDragBox(null);
       if (m?.kind === "pen" && m.points.length > 1) {
         const pts = m.points;
         const xs = pts.map((p) => p.x);
@@ -389,7 +474,7 @@ export function WhiteboardCanvas({
     const rect = vp.getBoundingClientRect();
     const w = clientToWorld(e.clientX, e.clientY, rect, viewRef.current);
     if (tool === "select") {
-      setSelectedId(null);
+      setSelectedIds([]);
       return;
     }
     const z = maxZOf(elementsRef.current) + 1;
@@ -424,7 +509,7 @@ export function WhiteboardCanvas({
           h: 140,
           z,
           text: "Note",
-          color: POSTIT_COLORS[postitColorIx % POSTIT_COLORS.length]!,
+          color: postitColor,
         },
       });
       return;
@@ -441,8 +526,9 @@ export function WhiteboardCanvas({
           h: 48,
           z,
           content: "Label",
-          fontSize: 20,
-          color: "#e8eef7",
+          fontSize: textSize,
+          color: textColor,
+          fontFamily: textFont,
         },
       });
       return;
@@ -456,18 +542,43 @@ export function WhiteboardCanvas({
   const onElementDown = (e: React.PointerEvent, el: BoardElement) => {
     if (tool !== "select") return;
     e.stopPropagation();
-    setSelectedId(el.id);
+    const additive = e.shiftKey || e.metaKey || e.ctrlKey;
+    let nextSel: string[];
+    if (additive) {
+      const s = new Set(selectedIds);
+      if (s.has(el.id)) s.delete(el.id);
+      else s.add(el.id);
+      nextSel = [...s];
+    } else {
+      nextSel = [el.id];
+    }
+    setSelectedIds(nextSel);
+    if (!nextSel.includes(el.id)) return;
+
     const vp = viewportRef.current;
     if (!vp) return;
     const rect = vp.getBoundingClientRect();
     const w = clientToWorld(e.clientX, e.clientY, rect, viewRef.current);
+    const starts: Record<string, { x: number; y: number }> = {};
+    for (const id of nextSel) {
+      const node = elementsRef.current.find((x) => x.id === id);
+      if (
+        node &&
+        (node.type === "rect" ||
+          node.type === "postit" ||
+          node.type === "text" ||
+          node.type === "pen")
+      ) {
+        starts[id] = { x: node.x, y: node.y };
+      }
+    }
     modeRef.current = {
       kind: "move",
-      id: el.id,
+      primaryId: el.id,
       ox: w.x - el.x,
       oy: w.y - el.y,
-      w: el.w,
-      h: el.h,
+      primaryStart: { x: el.x, y: el.y },
+      starts,
     };
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
   };
@@ -491,14 +602,28 @@ export function WhiteboardCanvas({
   };
 
   const bringForward = () => {
-    if (!selected) return;
-    sendOp({ kind: "update", id: selected.id, patch: { z: maxZOf(elementsRef.current) + 1 } });
+    if (selectedIds.length === 0) return;
+    let z = maxZOf(elementsRef.current) + 1;
+    const ordered = [...elementsRef.current]
+      .filter((e) => selectedIds.includes(e.id))
+      .sort((a, b) => a.z - b.z);
+    for (const node of ordered) {
+      sendOp({ kind: "update", id: node.id, patch: { z } });
+      z++;
+    }
   };
 
   const sendBackward = () => {
-    if (!selected) return;
-    const minZ = elementsRef.current.length ? Math.min(...elementsRef.current.map((x) => x.z)) : 0;
-    sendOp({ kind: "update", id: selected.id, patch: { z: minZ - 1 } });
+    if (selectedIds.length === 0) return;
+    const minZ = elementsRef.current.length
+      ? Math.min(...elementsRef.current.map((x) => x.z))
+      : 0;
+    const ordered = [...elementsRef.current]
+      .filter((e) => selectedIds.includes(e.id))
+      .sort((a, b) => a.z - b.z);
+    ordered.forEach((node, i) => {
+      sendOp({ kind: "update", id: node.id, patch: { z: minZ - 1 - i } });
+    });
   };
 
   const copyLink = async () => {
@@ -535,6 +660,11 @@ export function WhiteboardCanvas({
               key={k}
               type="button"
               className={"toolBtn" + (tool === k ? " active" : "")}
+              title={
+                k === "select"
+                  ? "Shift, Ctrl, or ⌘-click to add or remove from selection"
+                  : undefined
+              }
               onClick={() => setTool(k)}
             >
               {label}
@@ -550,20 +680,157 @@ export function WhiteboardCanvas({
           >
             Rounded
           </button>
+          <label className="toolbarLabel">
+            Sticky color
+            <select
+              className="toolbarSelect"
+              value={postitColor}
+              onPointerDown={(e) => e.stopPropagation()}
+              onChange={(e) => {
+                const v = e.target.value;
+                setPostitColor(v);
+                for (const id of selectedIds) {
+                  const node = elementsRef.current.find((x) => x.id === id);
+                  if (node?.type === "postit") {
+                    sendOp({ kind: "update", id, patch: { color: v } });
+                  }
+                }
+              }}
+            >
+              {POSTIT_COLOR_OPTIONS.map((o) => (
+                <option key={o.value} value={o.value}>
+                  {o.label}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+        <div className="toolGroup">
+          <label className="toolbarLabel">
+            Font
+            <select
+              className="toolbarSelect"
+              value={textFont}
+              onPointerDown={(e) => e.stopPropagation()}
+              onChange={(e) => {
+                const v = e.target.value;
+                setTextFont(v);
+                for (const id of selectedIds) {
+                  const node = elementsRef.current.find((x) => x.id === id);
+                  if (node?.type === "text") {
+                    sendOp({
+                      kind: "update",
+                      id,
+                      patch: { fontFamily: v } as Partial<BoardElement>,
+                    });
+                  }
+                }
+              }}
+            >
+              {TEXT_FONT_OPTIONS.map((o) => (
+                <option key={o.value} value={o.value}>
+                  {o.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="toolbarLabel">
+            Size
+            <select
+              className="toolbarSelect toolbarSelectNarrow"
+              value={textSize}
+              onPointerDown={(e) => e.stopPropagation()}
+              onChange={(e) => {
+                const n = Number(e.target.value);
+                setTextSize(n);
+                for (const id of selectedIds) {
+                  const node = elementsRef.current.find((x) => x.id === id);
+                  if (node?.type === "text") {
+                    sendOp({
+                      kind: "update",
+                      id,
+                      patch: { fontSize: n } as Partial<BoardElement>,
+                    });
+                  }
+                }
+              }}
+            >
+              {TEXT_SIZES.map((s) => (
+                <option key={s} value={s}>
+                  {s}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="toolbarLabel">
+            Color
+            <select
+              className="toolbarSelect"
+              value={textColor}
+              onPointerDown={(e) => e.stopPropagation()}
+              onChange={(e) => {
+                const v = e.target.value;
+                setTextColor(v);
+                for (const id of selectedIds) {
+                  const node = elementsRef.current.find((x) => x.id === id);
+                  if (node?.type === "text") {
+                    sendOp({
+                      kind: "update",
+                      id,
+                      patch: { color: v } as Partial<BoardElement>,
+                    });
+                  }
+                }
+              }}
+            >
+              {!TEXT_COLOR_OPTIONS.some((o) => o.value === textColor) && (
+                <option value={textColor}>Current</option>
+              )}
+              {TEXT_COLOR_OPTIONS.map((o) => (
+                <option key={o.value} value={o.value}>
+                  {o.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <input
+            type="color"
+            className="toolbarColor"
+            value={/^#[0-9A-Fa-f]{6}$/.test(textColor) ? textColor : "#e8eef7"}
+            title="Custom text color"
+            aria-label="Custom text color"
+            onPointerDown={(e) => e.stopPropagation()}
+            onChange={(e) => {
+              const v = e.target.value;
+              setTextColor(v);
+              for (const id of selectedIds) {
+                const node = elementsRef.current.find((x) => x.id === id);
+                if (node?.type === "text") {
+                  sendOp({
+                    kind: "update",
+                    id,
+                    patch: { color: v } as Partial<BoardElement>,
+                  });
+                }
+              }
+            }}
+          />
+        </div>
+        <div className="toolGroup">
           <button
             type="button"
             className="toolBtn"
-            onClick={() => setPostitColorIx((i) => i + 1)}
-            title="Next post-it color"
+            onClick={bringForward}
+            disabled={selectedIds.length === 0}
           >
-            Sticky color
-          </button>
-        </div>
-        <div className="toolGroup">
-          <button type="button" className="toolBtn" onClick={bringForward} disabled={!selected}>
             Forward
           </button>
-          <button type="button" className="toolBtn" onClick={sendBackward} disabled={!selected}>
+          <button
+            type="button"
+            className="toolBtn"
+            onClick={sendBackward}
+            disabled={selectedIds.length === 0}
+          >
             Back
           </button>
         </div>
@@ -599,17 +866,19 @@ export function WhiteboardCanvas({
             </div>
           ))}
           {sorted.map((el) => {
-            const disp = withPreview(el, preview);
+            const disp = displayEl(el, resizePreview, dragBox);
             return (
               <div key={el.id}>
                 <BoardItem
                   el={disp}
-                  selected={el.id === selectedId}
+                  selected={selectedSet.has(el.id)}
                   tool={tool}
                   onBodyDown={(e) => onElementDown(e, disp)}
                   queueTextPatch={queueTextPatch}
                 />
-                {selectedId === el.id && tool === "select" && (
+                {selectedIds.length === 1 &&
+                  selectedIds[0] === el.id &&
+                  tool === "select" && (
                   <div
                     className="el"
                     style={{
@@ -734,6 +1003,7 @@ function BoardItem({
   }
 
   if (el.type === "text") {
+    const fontFamily = el.fontFamily ?? DEFAULT_TEXT_FONT;
     return (
       <div
         className={"el" + (selected ? " selected" : "")}
@@ -741,6 +1011,7 @@ function BoardItem({
           ...common,
           color: el.color,
           fontSize: el.fontSize,
+          fontFamily,
           display: "flex",
           alignItems: "center",
           cursor: tool === "select" ? "move" : "default",
@@ -760,7 +1031,7 @@ function BoardItem({
             background: "transparent",
             color: "inherit",
             fontSize: "inherit",
-            font: "inherit",
+            fontFamily: "inherit",
             outline: "none",
           }}
           onPointerDown={(e) => e.stopPropagation()}

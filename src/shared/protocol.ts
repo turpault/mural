@@ -45,6 +45,8 @@ export type TextElement = {
   content: string;
   fontSize: number;
   color: string;
+  /** CSS font stack; omit on legacy persisted boards */
+  fontFamily?: string;
 };
 
 export type PenElement = {
