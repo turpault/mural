@@ -273,7 +273,7 @@ function IconDuplicateBoard(): JSX.Element {
   );
 }
 
-/** Restore backup snapshot as the live board (document + promote arrow) */
+/** Restore backup as live board — promote (arrow only, no document strokes) */
 function IconRestoreToLive(): JSX.Element {
   return (
     <svg
@@ -285,10 +285,8 @@ function IconRestoreToLive(): JSX.Element {
       strokeLinejoin="round"
       aria-hidden={true}
     >
-      <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7z" />
-      <path d="M15 2v6h6" />
-      <path d="M12 11v8" />
-      <path d="m9 15 3-3 3 3" />
+      <path d="M12 20V8" />
+      <path d="m7 12 5-5 5 5" />
     </svg>
   );
 }
