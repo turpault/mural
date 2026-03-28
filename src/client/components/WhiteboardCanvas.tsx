@@ -1107,14 +1107,6 @@ export function WhiteboardCanvas({
   return (
     <div className="boardRoot">
       <header className="topBar">
-        <span className={connected ? "badge on" : "badge"}>
-          {connected ? "Live" : "Connecting…"}
-        </span>
-        <span className="badge" title={boardId}>
-          board {boardId.length > 14 ? `${boardId.slice(0, 12)}…` : boardId}
-        </span>
-        <span className="badge">{displayName}</span>
-        <span className="badge badgeRev">rev {revision}</span>
         <div className="toolbarSections">
           <div className="toolbarSection">
             <div className="toolbarSectionHead">Tools</div>
@@ -1502,6 +1494,25 @@ export function WhiteboardCanvas({
             );
           })}
         </div>
+      </div>
+      <div className="boardStatus" aria-live="polite">
+        <span className={connected ? "boardStatusPiece boardStatusLive" : "boardStatusPiece"}>
+          {connected ? "Live" : "Connecting…"}
+        </span>
+        <span className="boardStatusSep" aria-hidden="true">
+          ·
+        </span>
+        <span className="boardStatusPiece" title={boardId}>
+          board {boardId.length > 14 ? `${boardId.slice(0, 12)}…` : boardId}
+        </span>
+        <span className="boardStatusSep" aria-hidden="true">
+          ·
+        </span>
+        <span className="boardStatusPiece">{displayName}</span>
+        <span className="boardStatusSep" aria-hidden="true">
+          ·
+        </span>
+        <span className="boardStatusPiece boardStatusRev">rev {revision}</span>
       </div>
     </div>
   );

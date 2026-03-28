@@ -95,21 +95,38 @@ h1, h2 { margin: 0; font-weight: 700; letter-spacing: -0.02em; }
   pointer-events: auto;
 }
 
-.badge {
+.boardStatus {
+  position: fixed;
+  left: 14px;
+  bottom: 14px;
+  z-index: 35;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 6px;
+  max-width: min(560px, calc(100vw - 28px));
   font-size: 12px;
-  padding: 4px 8px;
-  border-radius: 999px;
-  border: 1px solid var(--border);
+  line-height: 1.35;
   color: var(--muted);
+  pointer-events: none;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85);
 }
-.badge.on { color: #86efac; border-color: rgba(134, 239, 172, 0.35); }
 
-.badge.badgeRev {
-  display: inline-flex;
-  justify-content: center;
-  align-items: center;
-  min-width: 6.5rem;
-  box-sizing: border-box;
+.boardStatusPiece {
+  color: inherit;
+}
+
+.boardStatusLive {
+  color: #86efac;
+  font-weight: 600;
+}
+
+.boardStatusSep {
+  color: rgba(139, 155, 180, 0.55);
+  user-select: none;
+}
+
+.boardStatusRev {
   font-variant-numeric: tabular-nums;
 }
 
