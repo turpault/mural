@@ -348,6 +348,68 @@ h1, h2 { margin: 0; font-weight: 700; letter-spacing: -0.02em; }
   pointer-events: auto;
 }
 
+.attrToolbarSection {
+  padding-left: 0;
+  border-left: none;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.attrToolbarMain {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.attrToolbarMainBody {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 6px 10px;
+}
+
+.attrPanelToggles {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 4px;
+}
+
+.attrPanelToggle.toolBtn {
+  padding: 5px 8px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.attrPanelToggle.toolBtn.active {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px rgba(91, 140, 255, 0.35);
+}
+
+.attrToolbarSubpanel {
+  padding-top: 8px;
+  border-top: 1px solid rgba(45, 58, 79, 0.55);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.attrToolbarSubpanel .toolGroup {
+  margin: 0;
+}
+
+.attrSubpanelHead {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+  line-height: 1.2;
+}
+
 .boardStatus {
   position: fixed;
   left: calc(14px + var(--tool-dock-width));

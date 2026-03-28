@@ -1414,11 +1414,18 @@ export function WhiteboardCanvas({
   );
 
   const attrBarRef = useRef<HTMLDivElement | null>(null);
+  const [attrSubPanel, setAttrSubPanel] = useState<
+    "font" | "placement" | "layer" | null
+  >(null);
   const [attrBarStyle, setAttrBarStyle] = useState<{
     left: number;
     top: number;
     transform: string;
   }>({ left: 0, top: 0, transform: "none" });
+
+  useEffect(() => {
+    if (selectedIds.length === 0) setAttrSubPanel(null);
+  }, [selectedIds]);
 
   useLayoutEffect(() => {
     if (!attributesBarHasContent) return;
@@ -1505,6 +1512,7 @@ export function WhiteboardCanvas({
     resizePreview,
     dragBox,
     optimisticLayoutById,
+    attrSubPanel,
   ]);
 
   useEffect(() => {
@@ -2836,15 +2844,9 @@ export function WhiteboardCanvas({
           }}
         >
           <div className="toolbarSections">
-            {(showRectCorners ||
-              showRectFillColor ||
-              showShapeStrokeColor ||
-              showStickyColor ||
-              showTypoToolbar ||
-              showLinkRow) && (
-              <div className="toolbarSection">
-                <div className="toolbarSectionHead">{t("dock.appearance")}</div>
-                <div className="toolbarSectionBody">
+            <div className="toolbarSection attrToolbarSection">
+              <div className="attrToolbarMain">
+                <div className="attrToolbarMainBody">
                   {showRectCorners && (
                     <div className="toolGroup">
                       <label className="toolbarLabel">
@@ -3002,338 +3004,429 @@ export function WhiteboardCanvas({
                 </label>
               </div>
               )}
-              {showTypoToolbar && (
-              <>
-              <div className="toolGroup">
-                <label className="toolbarLabel">
-                  {t("typo.font")}
-                  <select
-                    className="toolbarSelect"
-                    value={textFont}
-                    onPointerDown={(e) => e.stopPropagation()}
-                    onChange={(e) => {
-                      const v = e.target.value;
-                      setTextFont(v);
-                      for (const id of selectedIds) {
-                        const node = elementsRef.current.find((x) => x.id === id);
-                        if (
-                          (node?.type === "text" ||
-                            node?.type === "rect" ||
-                            node?.type === "postit") &&
-                          !node.locked
-                        ) {
-                          sendOp({
-                            kind: "update",
-                            id,
-                            patch: { fontFamily: v } as Partial<BoardElement>,
-                          });
-                        }
-                      }
-                    }}
-                  >
-                    {!TEXT_FONT_META.some((o) => o.value === textFont) && (
-                      <option value={textFont}>{t("typo.current")}</option>
-                    )}
-                    {textFontOptions.map((o) => (
-                      <option key={o.value} value={o.value}>
-                        {o.label}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label className="toolbarLabel">
-                  {t("typo.size")}
-                  <select
-                    className="toolbarSelect toolbarSelectNarrow"
-                    value={textSize}
-                    onPointerDown={(e) => e.stopPropagation()}
-                    onChange={(e) => {
-                      const n = Number(e.target.value);
-                      setTextSize(n);
-                      for (const id of selectedIds) {
-                        const node = elementsRef.current.find((x) => x.id === id);
-                        if (
-                          (node?.type === "text" ||
-                            node?.type === "rect" ||
-                            node?.type === "postit") &&
-                          !node.locked
-                        ) {
-                          sendOp({
-                            kind: "update",
-                            id,
-                            patch: { fontSize: n } as Partial<BoardElement>,
-                          });
-                        }
-                      }
-                    }}
-                  >
-                    {TEXT_SIZES.map((s) => (
-                      <option key={s} value={s}>
-                        {s}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label className="toolbarLabel">
-                  {t("typo.textColor")}
-                  <select
-                    className="toolbarSelect"
-                    value={textColor}
-                    onPointerDown={(e) => e.stopPropagation()}
-                    onChange={(e) => {
-                      const v = e.target.value;
-                      setTextColor(v);
-                      for (const id of selectedIds) {
-                        const node = elementsRef.current.find((x) => x.id === id);
-                        if (node?.type === "text" && !node.locked) {
-                          sendOp({
-                            kind: "update",
-                            id,
-                            patch: { color: v } as Partial<BoardElement>,
-                          });
-                        } else if (node?.type === "rect" && !node.locked) {
-                          sendOp({
-                            kind: "update",
-                            id,
-                            patch: { textColor: v } as Partial<BoardElement>,
-                          });
-                        } else if (node?.type === "postit" && !node.locked) {
-                          sendOp({
-                            kind: "update",
-                            id,
-                            patch: { textColor: v } as Partial<BoardElement>,
-                          });
-                        }
-                      }
-                    }}
-                  >
-                    {!TEXT_COLOR_META.some((o) => o.value === textColor) && (
-                      <option value={textColor}>{t("typo.current")}</option>
-                    )}
-                    {textColorOptions.map((o) => (
-                      <option key={o.value} value={o.value}>
-                        {o.label}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <input
-                  type="color"
-                  className="toolbarColor"
-                  value={/^#[0-9A-Fa-f]{6}$/.test(textColor) ? textColor : "#e8eef7"}
-                  title={t("typo.customColor")}
-                  aria-label={t("typo.customColor")}
-                  onPointerDown={(e) => e.stopPropagation()}
-                  onChange={(e) => {
-                    const v = e.target.value;
-                    setTextColor(v);
-                    for (const id of selectedIds) {
-                      const node = elementsRef.current.find((x) => x.id === id);
-                      if (node?.type === "text" && !node.locked) {
-                        sendOp({
-                          kind: "update",
-                          id,
-                          patch: { color: v } as Partial<BoardElement>,
-                        });
-                      } else if (node?.type === "rect" && !node.locked) {
-                        sendOp({
-                          kind: "update",
-                          id,
-                          patch: { textColor: v } as Partial<BoardElement>,
-                        });
-                      } else if (node?.type === "postit" && !node.locked) {
-                        sendOp({
-                          kind: "update",
-                          id,
-                          patch: { textColor: v } as Partial<BoardElement>,
-                        });
-                      }
-                    }
-                  }}
-                />
-              </div>
-                <div className="toolGroup">
-                  <label className="toolbarLabel">
-                    {t("typo.horizontal")}
-                    <select
-                      className="toolbarSelect toolbarSelectNarrow"
-                      value={textPlacementH}
-                      onPointerDown={(e) => e.stopPropagation()}
-                      onChange={(e) => {
-                        const v = e.target.value as TextPlacementH;
-                        setTextPlacementH(v);
-                        for (const id of selectedIds) {
-                          const node = elementsRef.current.find((x) => x.id === id);
-                          if (
-                            (node?.type === "text" ||
-                              node?.type === "rect" ||
-                              node?.type === "postit") &&
-                            !node.locked
-                          ) {
-                            sendOp({
-                              kind: "update",
-                              id,
-                              patch: { textPlacementH: v } as Partial<BoardElement>,
-                            });
-                          }
-                        }
-                      }}
-                    >
-                      {textPlacementHOptions.map((o) => (
-                        <option key={o.value} value={o.value}>
-                          {o.label}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <label className="toolbarLabel">
-                    {t("typo.vertical")}
-                    <select
-                      className="toolbarSelect toolbarSelectNarrow"
-                      value={textPlacementV}
-                      onPointerDown={(e) => e.stopPropagation()}
-                      onChange={(e) => {
-                        const v = e.target.value as TextPlacementV;
-                        setTextPlacementV(v);
-                        for (const id of selectedIds) {
-                          const node = elementsRef.current.find((x) => x.id === id);
-                          if (
-                            (node?.type === "text" ||
-                              node?.type === "rect" ||
-                              node?.type === "postit") &&
-                            !node.locked
-                          ) {
-                            sendOp({
-                              kind: "update",
-                              id,
-                              patch: { textPlacementV: v } as Partial<BoardElement>,
-                            });
-                          }
-                        }
-                      }}
-                    >
-                      {textPlacementVOptions.map((o) => (
-                        <option key={o.value} value={o.value}>
-                          {o.label}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                </div>
-              </>
-              )}
-              {showLinkRow && (
-                <div className="toolGroup">
-                  <label className="toolbarLabel">
-                    {t("link.open")}
-                    <input
-                      type="url"
-                      className="toolbarUrl"
-                      placeholder={t("link.placeholder")}
-                      value={linkDraft}
-                      disabled={linkTargetLocked}
-                      onPointerDown={(e) => e.stopPropagation()}
-                      onChange={(e) => setLinkDraft(e.target.value)}
-                      onBlur={() => {
-                        const v = linkDraft.trim();
-                        const safe = safeExternalUrl(v);
-                        for (const id of selectedIds) {
-                          const node = elementsRef.current.find((x) => x.id === id);
-                          if (
-                            (node?.type === "postit" ||
-                              node?.type === "image" ||
-                              node?.type === "rect") &&
-                            !node.locked
-                          ) {
-                            sendOp({
-                              kind: "update",
-                              id,
-                              patch: { linkUrl: safe ?? "" } as Partial<BoardElement>,
-                            });
-                          }
-                        }
-                        if (safe) setLinkDraft(safe);
-                        else if (v === "") setLinkDraft("");
-                      }}
-                    />
-                  </label>
-                </div>
-              )}
-                </div>
-              </div>
-            )}
-            {showLayerControls && (
-              <div className="toolbarSection">
-                <div className="toolbarSectionHead">{t("dock.layer")}</div>
-                <div className="toolbarSectionBody">
-                  <div className="toolGroup">
-                    <button
-                      type="button"
-                      className="toolBtn"
-                      title={t("layer.forwardTitle")}
-                      onClick={bringForward}
-                      disabled={selectedIds.length === 0 || selectionHasLocked}
-                    >
-                      {t("layer.forward")}
-                    </button>
-                    <button
-                      type="button"
-                      className="toolBtn"
-                      title={t("layer.backwardTitle")}
-                      onClick={sendBackward}
-                      disabled={selectedIds.length === 0 || selectionHasLocked}
-                    >
-                      {t("layer.backward")}
-                    </button>
-                    <button
-                      type="button"
-                      className="toolBtn toolBtnIcon"
-                      title={
-                        selectionAnyUnlocked
-                          ? t("layer.lockSelectionTitle")
-                          : t("layer.unlockSelectionTitle")
-                      }
-                      aria-label={
-                        selectionAnyUnlocked
-                          ? t("layer.lockSelection")
-                          : t("layer.unlockSelection")
-                      }
-                      onClick={toggleSelectionLock}
-                    >
-                      {selectionAnyUnlocked ? (
-                        <IconLockClosed />
-                      ) : (
-                        <IconLockOpen />
-                      )}
-                    </button>
-                  </div>
-                  <div
-                    className="toolGroup layerAlignGrid"
-                    role="group"
-                    aria-label={t("layer.alignGroupAria")}
-                  >
-                    {LAYER_ALIGN_TOOLBAR.map(
-                      ({ kind, minSelected, labelKey, titleKey, Icon }) => (
-                        <button
-                          key={kind}
-                          type="button"
-                          className="toolBtn toolBtnIcon"
-                          title={t(titleKey)}
-                          aria-label={t(labelKey)}
-                          disabled={
-                            selectedIds.length < minSelected ||
-                            selectionHasLocked
-                          }
-                          onClick={() => alignOrDistributeSelection(kind)}
+                  {showTypoToolbar && (
+                    <div className="toolGroup">
+                      <label className="toolbarLabel">
+                        {t("typo.textColor")}
+                        <select
+                          className="toolbarSelect"
+                          value={textColor}
+                          onPointerDown={(e) => e.stopPropagation()}
+                          onChange={(e) => {
+                            const v = e.target.value;
+                            setTextColor(v);
+                            for (const id of selectedIds) {
+                              const node = elementsRef.current.find((x) => x.id === id);
+                              if (node?.type === "text" && !node.locked) {
+                                sendOp({
+                                  kind: "update",
+                                  id,
+                                  patch: { color: v } as Partial<BoardElement>,
+                                });
+                              } else if (node?.type === "rect" && !node.locked) {
+                                sendOp({
+                                  kind: "update",
+                                  id,
+                                  patch: { textColor: v } as Partial<BoardElement>,
+                                });
+                              } else if (node?.type === "postit" && !node.locked) {
+                                sendOp({
+                                  kind: "update",
+                                  id,
+                                  patch: { textColor: v } as Partial<BoardElement>,
+                                });
+                              }
+                            }
+                          }}
                         >
-                          <Icon />
+                          {!TEXT_COLOR_META.some((o) => o.value === textColor) && (
+                            <option value={textColor}>{t("typo.current")}</option>
+                          )}
+                          {textColorOptions.map((o) => (
+                            <option key={o.value} value={o.value}>
+                              {o.label}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <input
+                        type="color"
+                        className="toolbarColor"
+                        value={
+                          /^#[0-9A-Fa-f]{6}$/.test(textColor) ? textColor : "#e8eef7"
+                        }
+                        title={t("typo.customColor")}
+                        aria-label={t("typo.customColor")}
+                        onPointerDown={(e) => e.stopPropagation()}
+                        onChange={(e) => {
+                          const v = e.target.value;
+                          setTextColor(v);
+                          for (const id of selectedIds) {
+                            const node = elementsRef.current.find((x) => x.id === id);
+                            if (node?.type === "text" && !node.locked) {
+                              sendOp({
+                                kind: "update",
+                                id,
+                                patch: { color: v } as Partial<BoardElement>,
+                              });
+                            } else if (node?.type === "rect" && !node.locked) {
+                              sendOp({
+                                kind: "update",
+                                id,
+                                patch: { textColor: v } as Partial<BoardElement>,
+                              });
+                            } else if (node?.type === "postit" && !node.locked) {
+                              sendOp({
+                                kind: "update",
+                                id,
+                                patch: { textColor: v } as Partial<BoardElement>,
+                              });
+                            }
+                          }
+                        }}
+                      />
+                    </div>
+                  )}
+                  {showLinkRow && (
+                    <div className="toolGroup">
+                      <label className="toolbarLabel">
+                        {t("link.open")}
+                        <input
+                          type="url"
+                          className="toolbarUrl"
+                          placeholder={t("link.placeholder")}
+                          value={linkDraft}
+                          disabled={linkTargetLocked}
+                          onPointerDown={(e) => e.stopPropagation()}
+                          onChange={(e) => setLinkDraft(e.target.value)}
+                          onBlur={() => {
+                            const v = linkDraft.trim();
+                            const safe = safeExternalUrl(v);
+                            for (const id of selectedIds) {
+                              const node = elementsRef.current.find(
+                                (x) => x.id === id,
+                              );
+                              if (
+                                (node?.type === "postit" ||
+                                  node?.type === "image" ||
+                                  node?.type === "rect") &&
+                                !node.locked
+                              ) {
+                                sendOp({
+                                  kind: "update",
+                                  id,
+                                  patch: {
+                                    linkUrl: safe ?? "",
+                                  } as Partial<BoardElement>,
+                                });
+                              }
+                            }
+                            if (safe) setLinkDraft(safe);
+                            else if (v === "") setLinkDraft("");
+                          }}
+                        />
+                      </label>
+                    </div>
+                  )}
+                  {showLayerControls && (
+                    <div className="toolGroup">
+                      <button
+                        type="button"
+                        className="toolBtn toolBtnIcon"
+                        title={
+                          selectionAnyUnlocked
+                            ? t("layer.lockSelectionTitle")
+                            : t("layer.unlockSelectionTitle")
+                        }
+                        aria-label={
+                          selectionAnyUnlocked
+                            ? t("layer.lockSelection")
+                            : t("layer.unlockSelection")
+                        }
+                        onClick={toggleSelectionLock}
+                      >
+                        {selectionAnyUnlocked ? (
+                          <IconLockClosed />
+                        ) : (
+                          <IconLockOpen />
+                        )}
+                      </button>
+                    </div>
+                  )}
+                  <div className="attrPanelToggles">
+                    {showTypoToolbar && (
+                      <>
+                        <button
+                          type="button"
+                          className={
+                            "toolBtn attrPanelToggle" +
+                            (attrSubPanel === "font" ? " active" : "")
+                          }
+                          title={t("dock.subpanelFontTitle")}
+                          aria-label={t("dock.subpanelFontTitle")}
+                          aria-pressed={attrSubPanel === "font"}
+                          onClick={() =>
+                            setAttrSubPanel((p) => (p === "font" ? null : "font"))
+                          }
+                        >
+                          {t("dock.subpanelFont")}
                         </button>
-                      ),
+                        <button
+                          type="button"
+                          className={
+                            "toolBtn attrPanelToggle" +
+                            (attrSubPanel === "placement" ? " active" : "")
+                          }
+                          title={t("dock.subpanelPlacementTitle")}
+                          aria-label={t("dock.subpanelPlacementTitle")}
+                          aria-pressed={attrSubPanel === "placement"}
+                          onClick={() =>
+                            setAttrSubPanel((p) =>
+                              p === "placement" ? null : "placement",
+                            )
+                          }
+                        >
+                          {t("dock.subpanelPlacement")}
+                        </button>
+                      </>
+                    )}
+                    {showLayerControls && (
+                      <button
+                        type="button"
+                        className={
+                          "toolBtn attrPanelToggle" +
+                          (attrSubPanel === "layer" ? " active" : "")
+                        }
+                        title={t("dock.subpanelLayerTitle")}
+                        aria-label={t("dock.subpanelLayerTitle")}
+                        aria-pressed={attrSubPanel === "layer"}
+                        onClick={() =>
+                          setAttrSubPanel((p) => (p === "layer" ? null : "layer"))
+                        }
+                      >
+                        {t("dock.subpanelLayer")}
+                      </button>
                     )}
                   </div>
                 </div>
+                {attrSubPanel === "font" && showTypoToolbar && (
+                  <div className="attrToolbarSubpanel">
+                    <div className="attrSubpanelHead">
+                      {t("dock.subpanelFontTitle")}
+                    </div>
+                    <div className="toolGroup">
+                      <label className="toolbarLabel">
+                        {t("typo.font")}
+                        <select
+                          className="toolbarSelect"
+                          value={textFont}
+                          onPointerDown={(e) => e.stopPropagation()}
+                          onChange={(e) => {
+                            const v = e.target.value;
+                            setTextFont(v);
+                            for (const id of selectedIds) {
+                              const node = elementsRef.current.find(
+                                (x) => x.id === id,
+                              );
+                              if (
+                                (node?.type === "text" ||
+                                  node?.type === "rect" ||
+                                  node?.type === "postit") &&
+                                !node.locked
+                              ) {
+                                sendOp({
+                                  kind: "update",
+                                  id,
+                                  patch: { fontFamily: v } as Partial<BoardElement>,
+                                });
+                              }
+                            }
+                          }}
+                        >
+                          {!TEXT_FONT_META.some((o) => o.value === textFont) && (
+                            <option value={textFont}>{t("typo.current")}</option>
+                          )}
+                          {textFontOptions.map((o) => (
+                            <option key={o.value} value={o.value}>
+                              {o.label}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <label className="toolbarLabel">
+                        {t("typo.size")}
+                        <select
+                          className="toolbarSelect toolbarSelectNarrow"
+                          value={textSize}
+                          onPointerDown={(e) => e.stopPropagation()}
+                          onChange={(e) => {
+                            const n = Number(e.target.value);
+                            setTextSize(n);
+                            for (const id of selectedIds) {
+                              const node = elementsRef.current.find(
+                                (x) => x.id === id,
+                              );
+                              if (
+                                (node?.type === "text" ||
+                                  node?.type === "rect" ||
+                                  node?.type === "postit") &&
+                                !node.locked
+                              ) {
+                                sendOp({
+                                  kind: "update",
+                                  id,
+                                  patch: { fontSize: n } as Partial<BoardElement>,
+                                });
+                              }
+                            }
+                          }}
+                        >
+                          {TEXT_SIZES.map((s) => (
+                            <option key={s} value={s}>
+                              {s}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    </div>
+                  </div>
+                )}
+                {attrSubPanel === "placement" && showTypoToolbar && (
+                  <div className="attrToolbarSubpanel">
+                    <div className="attrSubpanelHead">
+                      {t("dock.subpanelPlacementTitle")}
+                    </div>
+                    <div className="toolGroup">
+                      <label className="toolbarLabel">
+                        {t("typo.horizontal")}
+                        <select
+                          className="toolbarSelect toolbarSelectNarrow"
+                          value={textPlacementH}
+                          onPointerDown={(e) => e.stopPropagation()}
+                          onChange={(e) => {
+                            const v = e.target.value as TextPlacementH;
+                            setTextPlacementH(v);
+                            for (const id of selectedIds) {
+                              const node = elementsRef.current.find(
+                                (x) => x.id === id,
+                              );
+                              if (
+                                (node?.type === "text" ||
+                                  node?.type === "rect" ||
+                                  node?.type === "postit") &&
+                                !node.locked
+                              ) {
+                                sendOp({
+                                  kind: "update",
+                                  id,
+                                  patch: {
+                                    textPlacementH: v,
+                                  } as Partial<BoardElement>,
+                                });
+                              }
+                            }
+                          }}
+                        >
+                          {textPlacementHOptions.map((o) => (
+                            <option key={o.value} value={o.value}>
+                              {o.label}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <label className="toolbarLabel">
+                        {t("typo.vertical")}
+                        <select
+                          className="toolbarSelect toolbarSelectNarrow"
+                          value={textPlacementV}
+                          onPointerDown={(e) => e.stopPropagation()}
+                          onChange={(e) => {
+                            const v = e.target.value as TextPlacementV;
+                            setTextPlacementV(v);
+                            for (const id of selectedIds) {
+                              const node = elementsRef.current.find(
+                                (x) => x.id === id,
+                              );
+                              if (
+                                (node?.type === "text" ||
+                                  node?.type === "rect" ||
+                                  node?.type === "postit") &&
+                                !node.locked
+                              ) {
+                                sendOp({
+                                  kind: "update",
+                                  id,
+                                  patch: {
+                                    textPlacementV: v,
+                                  } as Partial<BoardElement>,
+                                });
+                              }
+                            }
+                          }}
+                        >
+                          {textPlacementVOptions.map((o) => (
+                            <option key={o.value} value={o.value}>
+                              {o.label}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    </div>
+                  </div>
+                )}
+                {attrSubPanel === "layer" && showLayerControls && (
+                  <div className="attrToolbarSubpanel">
+                    <div className="attrSubpanelHead">
+                      {t("dock.subpanelLayerTitle")}
+                    </div>
+                    <div className="toolGroup">
+                      <button
+                        type="button"
+                        className="toolBtn"
+                        title={t("layer.forwardTitle")}
+                        onClick={bringForward}
+                        disabled={selectedIds.length === 0 || selectionHasLocked}
+                      >
+                        {t("layer.forward")}
+                      </button>
+                      <button
+                        type="button"
+                        className="toolBtn"
+                        title={t("layer.backwardTitle")}
+                        onClick={sendBackward}
+                        disabled={selectedIds.length === 0 || selectionHasLocked}
+                      >
+                        {t("layer.backward")}
+                      </button>
+                    </div>
+                    <div
+                      className="toolGroup layerAlignGrid"
+                      role="group"
+                      aria-label={t("layer.alignGroupAria")}
+                    >
+                      {LAYER_ALIGN_TOOLBAR.map(
+                        ({ kind, minSelected, labelKey, titleKey, Icon }) => (
+                          <button
+                            key={kind}
+                            type="button"
+                            className="toolBtn toolBtnIcon"
+                            title={t(titleKey)}
+                            aria-label={t(labelKey)}
+                            disabled={
+                              selectedIds.length < minSelected ||
+                              selectionHasLocked
+                            }
+                            onClick={() => alignOrDistributeSelection(kind)}
+                          >
+                            <Icon />
+                          </button>
+                        ),
+                      )}
+                    </div>
+                  </div>
+                )}
               </div>
-            )}
+            </div>
           </div>
         </div>
       )}
