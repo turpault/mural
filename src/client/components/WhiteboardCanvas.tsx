@@ -3908,6 +3908,21 @@ export function WhiteboardCanvas({
   );
 }
 
+const BOARD_TEXT_LINE_HEIGHT = 1.35;
+
+function textareaLineClampLines(
+  boxH: number,
+  padTop: number,
+  padBottom: number,
+  borderVertical: number,
+  fontSize: number,
+  lineHeightMult: number,
+): number {
+  const linePx = fontSize * lineHeightMult;
+  const inner = boxH - borderVertical - padTop - padBottom;
+  return Math.max(1, Math.floor(inner / linePx));
+}
+
 function BoardItem({
   el,
   selected,
@@ -3948,6 +3963,12 @@ function BoardItem({
     if (el.type === "rect") setRectContent(el.content ?? "");
   }, [el.type === "rect" ? el.content : null, el.id]);
 
+  const [boardTextFocused, setBoardTextFocused] = useState(false);
+
+  useEffect(() => {
+    setBoardTextFocused(false);
+  }, [el.id]);
+
   const locked = !!el.locked;
   const ro = boardReadOnly || locked;
   const bodyCursor = ro
@@ -3976,6 +3997,15 @@ function BoardItem({
     const pv = el.textPlacementV ?? "top";
     const fillHeight = pv === "top";
     const linkHref = safeExternalUrl(el.linkUrl);
+    const rectPadBottom = linkHref ? 36 : 8;
+    const rectLineLines = textareaLineClampLines(
+      el.h,
+      8,
+      rectPadBottom,
+      2 * el.strokeWidth,
+      fontSize,
+      BOARD_TEXT_LINE_HEIGHT,
+    );
     return (
       <div
         className={elClass("el")}
@@ -3990,13 +4020,14 @@ function BoardItem({
           justifyContent: flexJustifyForPlacementV(pv),
           alignItems: "stretch",
           padding: 8,
-          paddingBottom: linkHref ? 36 : 8,
+          paddingBottom: rectPadBottom,
           cursor: bodyCursor,
           boxSizing: "border-box",
         }}
         onPointerDown={onBodyDown}
       >
         <textarea
+          className="elTextArea"
           value={rectContent}
           readOnly={ro}
           onChange={(e) => {
@@ -4004,6 +4035,8 @@ function BoardItem({
             setRectContent(v);
             queueTextPatch(el.id, { content: v } as Partial<BoardElement>);
           }}
+          onFocus={() => setBoardTextFocused(true)}
+          onBlur={() => setBoardTextFocused(false)}
           style={{
             width: "100%",
             flex: fillHeight ? 1 : "0 1 auto",
@@ -4015,10 +4048,26 @@ function BoardItem({
             color: tc,
             fontSize,
             fontFamily,
-            lineHeight: 1.35,
+            lineHeight: BOARD_TEXT_LINE_HEIGHT,
             outline: "none",
             cursor: "inherit",
             textAlign: ph,
+            boxSizing: "border-box",
+            scrollbarWidth: "none",
+            wordBreak: "break-word",
+            ...(boardTextFocused
+              ? {
+                  display: "block",
+                  overflowX: "hidden",
+                  overflowY: "auto",
+                }
+              : {
+                  display: "-webkit-box",
+                  WebkitBoxOrient: "vertical",
+                  WebkitLineClamp: rectLineLines,
+                  overflow: "hidden",
+                  textOverflow: "ellipsis",
+                }),
           }}
           onPointerDown={(e) => {
             if (!ro && tool !== "select") e.stopPropagation();
@@ -4040,6 +4089,15 @@ function BoardItem({
     const pv = el.textPlacementV ?? "top";
     const fillHeight = pv === "top";
     const linkHref = safeExternalUrl(el.linkUrl);
+    const postitPadBottom = linkHref ? 40 : 10;
+    const postitLineLines = textareaLineClampLines(
+      el.h,
+      10,
+      postitPadBottom,
+      0,
+      fontSize,
+      BOARD_TEXT_LINE_HEIGHT,
+    );
     return (
       <div
         className={elClass("el")}
@@ -4049,7 +4107,7 @@ function BoardItem({
           borderRadius: 4,
           boxShadow: "0 10px 30px rgba(0,0,0,0.35)",
           padding: 10,
-          paddingBottom: linkHref ? 40 : 10,
+          paddingBottom: postitPadBottom,
           cursor: bodyCursor,
           display: "flex",
           flexDirection: "column",
@@ -4061,6 +4119,7 @@ function BoardItem({
         onPointerDown={onBodyDown}
       >
         <textarea
+          className="elTextArea"
           value={postitText}
           readOnly={ro}
           onChange={(e) => {
@@ -4068,6 +4127,8 @@ function BoardItem({
             setPostitText(v);
             queueTextPatch(el.id, { text: v } as Partial<BoardElement>);
           }}
+          onFocus={() => setBoardTextFocused(true)}
+          onBlur={() => setBoardTextFocused(false)}
           style={{
             width: "100%",
             flex: fillHeight ? 1 : "0 1 auto",
@@ -4079,10 +4140,26 @@ function BoardItem({
             color: tc,
             fontSize,
             fontFamily,
-            lineHeight: 1.35,
+            lineHeight: BOARD_TEXT_LINE_HEIGHT,
             outline: "none",
             cursor: "inherit",
             textAlign: ph,
+            boxSizing: "border-box",
+            scrollbarWidth: "none",
+            wordBreak: "break-word",
+            ...(boardTextFocused
+              ? {
+                  display: "block",
+                  overflowX: "hidden",
+                  overflowY: "auto",
+                }
+              : {
+                  display: "-webkit-box",
+                  WebkitBoxOrient: "vertical",
+                  WebkitLineClamp: postitLineLines,
+                  overflow: "hidden",
+                  textOverflow: "ellipsis",
+                }),
           }}
           onPointerDown={(e) => {
             if (!ro && tool !== "select") e.stopPropagation();
@@ -4151,10 +4228,13 @@ function BoardItem({
           flexDirection: "row",
           alignItems: flexAlignForPlacementV(pv),
           cursor: bodyCursor,
+          overflow: "hidden",
+          minWidth: 0,
         }}
         onPointerDown={onBodyDown}
       >
         <input
+          className="elTextInput"
           value={label}
           readOnly={ro}
           onChange={(e) => {
@@ -4162,8 +4242,11 @@ function BoardItem({
             setLabel(v);
             queueTextPatch(el.id, { content: v } as Partial<BoardElement>);
           }}
+          onFocus={() => setBoardTextFocused(true)}
+          onBlur={() => setBoardTextFocused(false)}
           style={{
             width: "100%",
+            minWidth: 0,
             border: "none",
             background: "transparent",
             color: "inherit",
@@ -4172,6 +4255,10 @@ function BoardItem({
             outline: "none",
             cursor: "inherit",
             textAlign: ph,
+            overflow: "hidden",
+            textOverflow: boardTextFocused ? "clip" : "ellipsis",
+            whiteSpace: "nowrap",
+            scrollbarWidth: "none",
           }}
           onPointerDown={(e) => {
             if (!ro && tool !== "select") e.stopPropagation();
