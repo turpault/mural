@@ -228,8 +228,6 @@ export function WhiteboardCanvas({
   const viewRef = useRef(view);
   viewRef.current = view;
   const viewportRef = useRef<HTMLDivElement | null>(null);
-  const rafM = useRef<number | null>(null);
-  const rafR = useRef<number | null>(null);
   const pendingMoves = useRef<Record<string, { x: number; y: number }>>({});
   const pendingResize = useRef<{
     id: string;
@@ -403,7 +401,6 @@ export function WhiteboardCanvas({
   const flushMove = useCallback(() => {
     const batch = { ...pendingMoves.current };
     pendingMoves.current = {};
-    rafM.current = null;
     for (const [id, pos] of Object.entries(batch)) {
       sendOp({ kind: "update", id, patch: { x: pos.x, y: pos.y } });
     }
@@ -412,7 +409,6 @@ export function WhiteboardCanvas({
   const flushResize = useCallback(() => {
     const p = pendingResize.current;
     pendingResize.current = null;
-    rafR.current = null;
     if (!p) return;
     sendOp({
       kind: "update",
@@ -421,24 +417,16 @@ export function WhiteboardCanvas({
     });
   }, [sendOp]);
 
-  const scheduleMove = useCallback(
-    (id: string, x: number, y: number) => {
-      pendingMoves.current = { ...pendingMoves.current, [id]: { x, y } };
-      if (rafM.current == null) {
-        rafM.current = requestAnimationFrame(flushMove);
-      }
-    },
-    [flushMove],
-  );
+  /** Only update pending geometry during drag; flush on pointer-up so undo sees one op per gesture. */
+  const scheduleMove = useCallback((id: string, x: number, y: number) => {
+    pendingMoves.current = { ...pendingMoves.current, [id]: { x, y } };
+  }, []);
 
   const scheduleResize = useCallback(
     (id: string, x: number, y: number, w: number, h: number) => {
       pendingResize.current = { id, x, y, w, h };
-      if (rafR.current == null) {
-        rafR.current = requestAnimationFrame(flushResize);
-      }
     },
-    [flushResize],
+    [],
   );
 
 
