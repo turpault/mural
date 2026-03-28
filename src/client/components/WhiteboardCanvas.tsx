@@ -1870,7 +1870,6 @@ function BoardItem({
           paddingBottom: linkHref ? 36 : 8,
           cursor: bodyCursor,
           boxSizing: "border-box",
-          position: "relative",
         }}
         onPointerDown={onBodyDown}
       >
@@ -1930,7 +1929,6 @@ function BoardItem({
           flexDirection: "column",
           justifyContent: flexJustifyForPlacementV(pv),
           alignItems: "stretch",
-          position: "relative",
           overflow: "hidden",
           boxSizing: "border-box",
         }}

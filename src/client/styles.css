@@ -217,9 +217,7 @@ h1, h2 { margin: 0; font-weight: 700; letter-spacing: -0.02em; }
   font-size: 13px;
 }
 
-.elImage {
-  position: relative;
-}
+/* Image uses .el (absolute). Do not add position:relative on .elImage — it overrode .el and broke layout. */
 
 .elItemLinkIcon {
   position: absolute;
