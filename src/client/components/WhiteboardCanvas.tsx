@@ -126,6 +126,32 @@ function clientToWorld(
   return { x: (mx - view.x) / view.scale, y: (my - view.y) / view.scale };
 }
 
+/** Screen-space band converted to world; hover ≈ selection when using creation tools. */
+const CREATION_BORDER_PX = 12;
+
+function isCreationTool(t: ToolKind): boolean {
+  return t !== "select";
+}
+
+function hitElementBorderRegion(
+  wx: number,
+  wy: number,
+  el: { x: number; y: number; w: number; h: number },
+  bandWorld: number,
+): "outside" | "inside" | "border" {
+  const { x, y, w, h } = el;
+  if (wx < x || wx > x + w || wy < y || wy > y + h) return "outside";
+  const tw = Math.min(bandWorld, w / 2);
+  const th = Math.min(bandWorld, h / 2);
+  if (w <= 2 * tw || h <= 2 * th) return "border";
+  const ix0 = x + tw;
+  const ix1 = x + w - tw;
+  const iy0 = y + th;
+  const iy1 = y + h - th;
+  if (wx < ix0 || wx > ix1 || wy < iy0 || wy > iy1) return "border";
+  return "inside";
+}
+
 function applyResize(
   h: Handle,
   base: { x: number; y: number; w: number; h: number },
@@ -269,11 +295,13 @@ export function WhiteboardCanvas({
     dx: number;
     dy: number;
   } | null>(null);
+  const [creationBorderHoverId, setCreationBorderHoverId] = useState<string | null>(null);
 
   const modeRef = useRef<Mode | null>(null);
   const viewRef = useRef(view);
   viewRef.current = view;
   const viewportRef = useRef<HTMLDivElement | null>(null);
+  const creationBorderHoverRef = useRef<string | null>(null);
   const pendingMoves = useRef<Record<string, { x: number; y: number }>>({});
   const pendingResize = useRef<{
     id: string;
@@ -311,6 +339,13 @@ export function WhiteboardCanvas({
     }
     return false;
   }, [selectedIds, elements]);
+
+  useEffect(() => {
+    if (tool === "select") {
+      creationBorderHoverRef.current = null;
+      setCreationBorderHoverId(null);
+    }
+  }, [tool]);
 
   useEffect(() => {
     for (const id of selectedIds) {
@@ -552,6 +587,47 @@ export function WhiteboardCanvas({
       /* ignore */
     }
   }, []);
+
+  const beginSelectDragFromPointer = useCallback(
+    (e: React.PointerEvent, el: BoardElement, nextSel: string[]) => {
+      setSelectedIds(nextSel);
+      if (!nextSel.includes(el.id)) return;
+
+      const anyLocked = nextSel.some((id) =>
+        isBoardElementLocked(elementsRef.current.find((x) => x.id === id)),
+      );
+      if (anyLocked) return;
+
+      const vp = viewportRef.current;
+      if (!vp) return;
+      const rect = vp.getBoundingClientRect();
+      const w = clientToWorld(e.clientX, e.clientY, rect, viewRef.current);
+      const starts: Record<string, { x: number; y: number }> = {};
+      for (const id of nextSel) {
+        const node = elementsRef.current.find((x) => x.id === id);
+        if (
+          node &&
+          (node.type === "rect" ||
+            node.type === "postit" ||
+            node.type === "text" ||
+            node.type === "pen" ||
+            node.type === "image")
+        ) {
+          starts[id] = { x: node.x, y: node.y };
+        }
+      }
+      modeRef.current = {
+        kind: "move",
+        primaryId: el.id,
+        ox: w.x - el.x,
+        oy: w.y - el.y,
+        primaryStart: { x: el.x, y: el.y },
+        starts,
+      };
+      (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    },
+    [],
+  );
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -882,53 +958,46 @@ export function WhiteboardCanvas({
   };
 
   const onElementDown = (e: React.PointerEvent, el: BoardElement) => {
-    if (tool !== "select") return;
-    e.stopPropagation();
-    const additive = e.shiftKey || e.metaKey || e.ctrlKey;
-    let nextSel: string[];
-    if (additive) {
-      const s = new Set(selectedIds);
-      if (s.has(el.id)) s.delete(el.id);
-      else s.add(el.id);
-      nextSel = [...s];
-    } else {
-      nextSel = [el.id];
-    }
-    setSelectedIds(nextSel);
-    if (!nextSel.includes(el.id)) return;
-
-    const anyLocked = nextSel.some((id) =>
-      isBoardElementLocked(elementsRef.current.find((x) => x.id === id)),
-    );
-    if (anyLocked) return;
-
     const vp = viewportRef.current;
     if (!vp) return;
     const rect = vp.getBoundingClientRect();
-    const w = clientToWorld(e.clientX, e.clientY, rect, viewRef.current);
-    const starts: Record<string, { x: number; y: number }> = {};
-    for (const id of nextSel) {
-      const node = elementsRef.current.find((x) => x.id === id);
-      if (
-        node &&
-        (node.type === "rect" ||
-          node.type === "postit" ||
-          node.type === "text" ||
-          node.type === "pen" ||
-          node.type === "image")
-      ) {
-        starts[id] = { x: node.x, y: node.y };
+    const pw = clientToWorld(e.clientX, e.clientY, rect, viewRef.current);
+
+    if (tool === "select") {
+      e.stopPropagation();
+      const additive = e.shiftKey || e.metaKey || e.ctrlKey;
+      let nextSel: string[];
+      if (additive) {
+        const s = new Set(selectedIds);
+        if (s.has(el.id)) s.delete(el.id);
+        else s.add(el.id);
+        nextSel = [...s];
+      } else {
+        nextSel = [el.id];
+      }
+      beginSelectDragFromPointer(e, el, nextSel);
+      return;
+    }
+
+    if (isCreationTool(tool)) {
+      e.stopPropagation();
+      const band = CREATION_BORDER_PX / viewRef.current.scale;
+      const region = hitElementBorderRegion(pw.x, pw.y, el, band);
+      if (region === "inside") return;
+      if (region === "border") {
+        const additive = e.shiftKey || e.metaKey || e.ctrlKey;
+        let nextSel: string[];
+        if (additive) {
+          const s = new Set(selectedIds);
+          if (s.has(el.id)) s.delete(el.id);
+          else s.add(el.id);
+          nextSel = [...s];
+        } else {
+          nextSel = [el.id];
+        }
+        beginSelectDragFromPointer(e, el, nextSel);
       }
     }
-    modeRef.current = {
-      kind: "move",
-      primaryId: el.id,
-      ox: w.x - el.x,
-      oy: w.y - el.y,
-      primaryStart: { x: el.x, y: el.y },
-      starts,
-    };
-    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
   };
 
   const onHandleDown = (e: React.PointerEvent, el: BoardElement, h: Handle) => {
@@ -946,8 +1015,38 @@ export function WhiteboardCanvas({
     const vp = viewportRef.current;
     if (!vp) return;
     const rect = vp.getBoundingClientRect();
-    const w = clientToWorld(e.clientX, e.clientY, rect, viewRef.current);
+    const v = viewRef.current;
+    const w = clientToWorld(e.clientX, e.clientY, rect, v);
     sendCursor(w.x, w.y);
+
+    if (!isCreationTool(tool)) {
+      if (creationBorderHoverRef.current !== null) {
+        creationBorderHoverRef.current = null;
+        setCreationBorderHoverId(null);
+      }
+      return;
+    }
+    const band = CREATION_BORDER_PX / v.scale;
+    const topFirst = [...elementsRef.current].sort((a, b) => b.z - a.z);
+    let hid: string | null = null;
+    for (const el of topFirst) {
+      const r = hitElementBorderRegion(w.x, w.y, el, band);
+      if (r === "outside") continue;
+      if (r === "border") {
+        hid = el.id;
+        break;
+      }
+      break;
+    }
+    if (hid !== creationBorderHoverRef.current) {
+      creationBorderHoverRef.current = hid;
+      setCreationBorderHoverId(hid);
+    }
+  };
+
+  const onViewportPointerLeave = () => {
+    creationBorderHoverRef.current = null;
+    setCreationBorderHoverId(null);
   };
 
   return (
@@ -983,12 +1082,12 @@ export function WhiteboardCanvas({
                       k === "select"
                         ? "Select (V or 1). Shift/⌘/Ctrl+click: multi-select. Space+drag: pan. ⌫/Del: delete. ⌘C/⌘V: copy/paste. Esc: select tool."
                         : k === "postit"
-                          ? "Post-it (N or 2)"
+                          ? "Post-it (N or 2). Click empty canvas to add. Edge hover selects like Select tool."
                           : k === "rect"
-                            ? "Rectangle (R or 3)"
+                            ? "Rectangle (R or 3). Click empty canvas to add. Edge hover selects like Select tool."
                             : k === "text"
-                              ? "Text (T or 4)"
-                              : "Pen (P or 5)"
+                              ? "Text (T or 4). Click empty canvas to add. Edge hover selects like Select tool."
+                              : "Pen (P or 5). Draw on empty canvas. Edge hover selects like Select tool."
                     }
                     onClick={() => setTool(k)}
                   >
@@ -1263,13 +1362,18 @@ export function WhiteboardCanvas({
       </header>
       <div
         ref={viewportRef}
-        className={"viewport" + (spaceDown ? " panning" : "")}
+        className={
+          "viewport" +
+          (spaceDown ? " panning" : "") +
+          (isCreationTool(tool) ? " viewportCreationTool" : "")
+        }
         role="region"
         aria-label="Whiteboard canvas"
         tabIndex={-1}
         onWheel={onWheel}
         onPointerDown={onViewportDown}
         onPointerMove={onViewportMove}
+        onPointerLeave={onViewportPointerLeave}
       >
         <button
           type="button"
@@ -1304,12 +1408,13 @@ export function WhiteboardCanvas({
                   el={disp}
                   selected={selectedSet.has(el.id)}
                   tool={tool}
+                  creationBorderHover={creationBorderHoverId === el.id}
                   onBodyDown={(e) => onElementDown(e, disp)}
                   queueTextPatch={queueTextPatch}
                 />
                 {selectedIds.length === 1 &&
                   selectedIds[0] === el.id &&
-                  tool === "select" &&
+                  (tool === "select" || isCreationTool(tool)) &&
                   !disp.locked && (
                   <div
                     className="el"
@@ -1351,12 +1456,14 @@ function BoardItem({
   el,
   selected,
   tool,
+  creationBorderHover = false,
   onBodyDown,
   queueTextPatch,
 }: {
   el: BoardElement;
   selected: boolean;
   tool: ToolKind;
+  creationBorderHover?: boolean;
   onBodyDown: (e: React.PointerEvent) => void;
   queueTextPatch: (id: string, patch: Partial<BoardElement>) => void;
 }) {
@@ -1374,7 +1481,13 @@ function BoardItem({
   }, [el.type === "text" ? el.content : null, el.id]);
 
   const locked = !!el.locked;
-  const selectCursor = tool === "select" ? (locked ? "default" : "move") : "default";
+  const bodyCursor = locked
+    ? "default"
+    : tool === "select"
+      ? "move"
+      : creationBorderHover
+        ? "move"
+        : "crosshair";
   const elClass = (base: string) =>
     base + (selected ? " selected" : "") + (locked ? " locked" : "");
 
@@ -1395,7 +1508,7 @@ function BoardItem({
           background: el.fill,
           border: `${el.strokeWidth}px solid ${el.stroke}`,
           borderRadius: el.borderRadius,
-          cursor: selectCursor,
+          cursor: bodyCursor,
         }}
         onPointerDown={onBodyDown}
       />
@@ -1412,7 +1525,7 @@ function BoardItem({
           borderRadius: 4,
           boxShadow: "0 10px 30px rgba(0,0,0,0.35)",
           padding: 10,
-          cursor: selectCursor,
+          cursor: bodyCursor,
           display: "flex",
           flexDirection: "column",
         }}
@@ -1436,6 +1549,7 @@ function BoardItem({
             font: "inherit",
             color: "#111827",
             outline: "none",
+            cursor: "inherit",
           }}
           onPointerDown={(e) => {
             if (!locked) e.stopPropagation();
@@ -1464,7 +1578,7 @@ function BoardItem({
         className={elClass("el elImage")}
         style={{
           ...common,
-          cursor: selectCursor,
+          cursor: bodyCursor,
           overflow: "hidden",
           borderRadius: 8,
           background: "#0f1419",
@@ -1514,7 +1628,7 @@ function BoardItem({
           fontFamily,
           display: "flex",
           alignItems: "center",
-          cursor: selectCursor,
+          cursor: bodyCursor,
         }}
         onPointerDown={onBodyDown}
       >
@@ -1534,6 +1648,7 @@ function BoardItem({
             fontSize: "inherit",
             fontFamily: "inherit",
             outline: "none",
+            cursor: "inherit",
           }}
           onPointerDown={(e) => {
             if (!locked) e.stopPropagation();
@@ -1550,7 +1665,7 @@ function BoardItem({
         className={elClass("el")}
         width={el.w}
         height={el.h}
-        style={{ ...common, overflow: "visible", cursor: selectCursor }}
+        style={{ ...common, overflow: "visible", cursor: bodyCursor }}
         onPointerDown={onBodyDown}
       >
         <polyline

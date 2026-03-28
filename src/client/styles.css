@@ -270,7 +270,13 @@ h1, h2 { margin: 0; font-weight: 700; letter-spacing: -0.02em; }
   background: #0b0f14;
   cursor: default;
 }
-.viewport.panning { cursor: grabbing; }
+.viewport.viewportCreationTool {
+  cursor: crosshair;
+}
+
+.viewport.panning {
+  cursor: grabbing;
+}
 
 .viewportCopyLink {
   position: absolute;
@@ -278,6 +284,7 @@ h1, h2 { margin: 0; font-weight: 700; letter-spacing: -0.02em; }
   bottom: 14px;
   z-index: 20;
   box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45);
+  cursor: pointer;
 }
 
 .world {
