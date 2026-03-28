@@ -1094,8 +1094,9 @@ export function WhiteboardCanvas({
         element: {
           id: crypto.randomUUID(),
           type: "postit",
-          x: w.x - 90,
-          y: w.y - 70,
+          /* Top-left at pointer (not centered); matches common sticky UX. */
+          x: w.x,
+          y: w.y,
           w: 180,
           h: 140,
           z,
@@ -1103,8 +1104,8 @@ export function WhiteboardCanvas({
           color: postitColor,
           fontSize: textSize,
           fontFamily: textFont,
-          textColor: textColor,
-          /* Top-left reads correctly for a new note; toolbar may still be on text-label defaults (e.g. middle). */
+          /* Dark ink: toolbar text color is often "Light" for board labels and is illegible on pastel stickies. */
+          textColor: "#111827",
           textPlacementH: "left",
           textPlacementV: "top",
         },
