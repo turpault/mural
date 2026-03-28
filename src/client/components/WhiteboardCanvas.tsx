@@ -1260,15 +1260,6 @@ export function WhiteboardCanvas({
             </div>
           </div>
         </div>
-        <div className="spacer" />
-        <button
-          type="button"
-          className="toolBtn"
-          title="Copy board URL — ⌘⇧L / Ctrl+⇧L"
-          onClick={copyLink}
-        >
-          Copy link
-        </button>
       </header>
       <div
         ref={viewportRef}
@@ -1280,6 +1271,15 @@ export function WhiteboardCanvas({
         onPointerDown={onViewportDown}
         onPointerMove={onViewportMove}
       >
+        <button
+          type="button"
+          className="toolBtn viewportCopyLink"
+          title="Copy board URL — ⌘⇧L / Ctrl+⇧L"
+          onClick={copyLink}
+          onPointerDown={(e) => e.stopPropagation()}
+        >
+          Copy link
+        </button>
         <div
           className="world"
           style={{

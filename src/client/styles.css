@@ -263,8 +263,6 @@ h1, h2 { margin: 0; font-weight: 700; letter-spacing: -0.02em; }
   flex-shrink: 0;
 }
 
-.spacer { flex: 1; }
-
 .viewport {
   flex: 1;
   position: relative;
@@ -273,6 +271,14 @@ h1, h2 { margin: 0; font-weight: 700; letter-spacing: -0.02em; }
   cursor: default;
 }
 .viewport.panning { cursor: grabbing; }
+
+.viewportCopyLink {
+  position: absolute;
+  right: 14px;
+  bottom: 14px;
+  z-index: 20;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45);
+}
 
 .world {
   position: absolute;
