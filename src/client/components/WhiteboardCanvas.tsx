@@ -782,228 +782,245 @@ export function WhiteboardCanvas({
         </span>
         <span className="badge">{displayName}</span>
         <span className="badge badgeRev">rev {revision}</span>
-        <div className="toolGroup">
-          {(
-            [
-              ["select", "Select"],
-              ["postit", "Post-it"],
-              ["rect", "Rectangle"],
-              ["text", "Text"],
-              ["pen", "Pen"],
-            ] as const
-          ).map(([k, label]) => (
-            <button
-              key={k}
-              type="button"
-              className={"toolBtn" + (tool === k ? " active" : "")}
-              title={
-                k === "select"
-                  ? "Shift/Ctrl/⌘-click: multi-select. ⌘C/⌘V: copy & paste shapes. Paste images on the canvas."
-                  : undefined
-              }
-              onClick={() => setTool(k)}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-        <div className="toolGroup">
-          <button
-            type="button"
-            className={"toolBtn" + (rectRounded ? " active" : "")}
-            onClick={() => setRectRounded((r) => !r)}
-            title="New rectangles use rounded corners"
-          >
-            Rounded
-          </button>
-          <label className="toolbarLabel">
-            Sticky color
-            <select
-              className="toolbarSelect"
-              value={postitColor}
-              onPointerDown={(e) => e.stopPropagation()}
-              onChange={(e) => {
-                const v = e.target.value;
-                setPostitColor(v);
-                for (const id of selectedIds) {
-                  const node = elementsRef.current.find((x) => x.id === id);
-                  if (node?.type === "postit") {
-                    sendOp({ kind: "update", id, patch: { color: v } });
-                  }
-                }
-              }}
-            >
-              {POSTIT_COLOR_OPTIONS.map((o) => (
-                <option key={o.value} value={o.value}>
-                  {o.label}
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
-        <div className="toolGroup">
-          <label className="toolbarLabel">
-            Font
-            <select
-              className="toolbarSelect"
-              value={textFont}
-              onPointerDown={(e) => e.stopPropagation()}
-              onChange={(e) => {
-                const v = e.target.value;
-                setTextFont(v);
-                for (const id of selectedIds) {
-                  const node = elementsRef.current.find((x) => x.id === id);
-                  if (node?.type === "text") {
-                    sendOp({
-                      kind: "update",
-                      id,
-                      patch: { fontFamily: v } as Partial<BoardElement>,
-                    });
-                  }
-                }
-              }}
-            >
-              {TEXT_FONT_OPTIONS.map((o) => (
-                <option key={o.value} value={o.value}>
-                  {o.label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="toolbarLabel">
-            Size
-            <select
-              className="toolbarSelect toolbarSelectNarrow"
-              value={textSize}
-              onPointerDown={(e) => e.stopPropagation()}
-              onChange={(e) => {
-                const n = Number(e.target.value);
-                setTextSize(n);
-                for (const id of selectedIds) {
-                  const node = elementsRef.current.find((x) => x.id === id);
-                  if (node?.type === "text") {
-                    sendOp({
-                      kind: "update",
-                      id,
-                      patch: { fontSize: n } as Partial<BoardElement>,
-                    });
-                  }
-                }
-              }}
-            >
-              {TEXT_SIZES.map((s) => (
-                <option key={s} value={s}>
-                  {s}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="toolbarLabel">
-            Color
-            <select
-              className="toolbarSelect"
-              value={textColor}
-              onPointerDown={(e) => e.stopPropagation()}
-              onChange={(e) => {
-                const v = e.target.value;
-                setTextColor(v);
-                for (const id of selectedIds) {
-                  const node = elementsRef.current.find((x) => x.id === id);
-                  if (node?.type === "text") {
-                    sendOp({
-                      kind: "update",
-                      id,
-                      patch: { color: v } as Partial<BoardElement>,
-                    });
-                  }
-                }
-              }}
-            >
-              {!TEXT_COLOR_OPTIONS.some((o) => o.value === textColor) && (
-                <option value={textColor}>Current</option>
-              )}
-              {TEXT_COLOR_OPTIONS.map((o) => (
-                <option key={o.value} value={o.value}>
-                  {o.label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <input
-            type="color"
-            className="toolbarColor"
-            value={/^#[0-9A-Fa-f]{6}$/.test(textColor) ? textColor : "#e8eef7"}
-            title="Custom text color"
-            aria-label="Custom text color"
-            onPointerDown={(e) => e.stopPropagation()}
-            onChange={(e) => {
-              const v = e.target.value;
-              setTextColor(v);
-              for (const id of selectedIds) {
-                const node = elementsRef.current.find((x) => x.id === id);
-                if (node?.type === "text") {
-                  sendOp({
-                    kind: "update",
-                    id,
-                    patch: { color: v } as Partial<BoardElement>,
-                  });
-                }
-              }
-            }}
-          />
-        </div>
-        {elements.some(
-          (e) =>
-            selectedIds.includes(e.id) &&
-            (e.type === "postit" || e.type === "image"),
-        ) && (
-          <div className="toolGroup">
-            <label className="toolbarLabel">
-              Open link
-              <input
-                type="url"
-                className="toolbarUrl"
-                placeholder="https://…"
-                value={linkDraft}
-                onPointerDown={(e) => e.stopPropagation()}
-                onChange={(e) => setLinkDraft(e.target.value)}
-                onBlur={() => {
-                  const v = linkDraft.trim();
-                  const safe = safeExternalUrl(v);
-                  for (const id of selectedIds) {
-                    const node = elementsRef.current.find((x) => x.id === id);
-                    if (node?.type === "postit" || node?.type === "image") {
-                      sendOp({
-                        kind: "update",
-                        id,
-                        patch: { linkUrl: safe ?? "" } as Partial<BoardElement>,
-                      });
+        <div className="toolbarSections">
+          <div className="toolbarSection">
+            <div className="toolbarSectionHead">Tools</div>
+            <div className="toolbarSectionBody">
+              <div className="toolGroup">
+                {(
+                  [
+                    ["select", "Select"],
+                    ["postit", "Post-it"],
+                    ["rect", "Rectangle"],
+                    ["text", "Text"],
+                    ["pen", "Pen"],
+                  ] as const
+                ).map(([k, label]) => (
+                  <button
+                    key={k}
+                    type="button"
+                    className={"toolBtn" + (tool === k ? " active" : "")}
+                    title={
+                      k === "select"
+                        ? "Shift/Ctrl/⌘-click: multi-select. ⌘C/⌘V: copy & paste shapes. Paste images on the canvas."
+                        : undefined
                     }
-                  }
-                  if (safe) setLinkDraft(safe);
-                  else if (v === "") setLinkDraft("");
-                }}
-              />
-            </label>
+                    onClick={() => setTool(k)}
+                  >
+                    {label}
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  className={"toolBtn" + (rectRounded ? " active" : "")}
+                  onClick={() => setRectRounded((r) => !r)}
+                  title="New rectangles use rounded corners"
+                >
+                  Rounded
+                </button>
+              </div>
+            </div>
           </div>
-        )}
-        <div className="toolGroup">
-          <button
-            type="button"
-            className="toolBtn"
-            onClick={bringForward}
-            disabled={selectedIds.length === 0}
-          >
-            Forward
-          </button>
-          <button
-            type="button"
-            className="toolBtn"
-            onClick={sendBackward}
-            disabled={selectedIds.length === 0}
-          >
-            Back
-          </button>
+          <div className="toolbarSection">
+            <div className="toolbarSectionHead">Appearance</div>
+            <div className="toolbarSectionBody">
+              <div className="toolGroup">
+                <label className="toolbarLabel">
+                  Sticky color
+                  <select
+                    className="toolbarSelect"
+                    value={postitColor}
+                    onPointerDown={(e) => e.stopPropagation()}
+                    onChange={(e) => {
+                      const v = e.target.value;
+                      setPostitColor(v);
+                      for (const id of selectedIds) {
+                        const node = elementsRef.current.find((x) => x.id === id);
+                        if (node?.type === "postit") {
+                          sendOp({ kind: "update", id, patch: { color: v } });
+                        }
+                      }
+                    }}
+                  >
+                    {POSTIT_COLOR_OPTIONS.map((o) => (
+                      <option key={o.value} value={o.value}>
+                        {o.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+              <div className="toolGroup">
+                <label className="toolbarLabel">
+                  Font
+                  <select
+                    className="toolbarSelect"
+                    value={textFont}
+                    onPointerDown={(e) => e.stopPropagation()}
+                    onChange={(e) => {
+                      const v = e.target.value;
+                      setTextFont(v);
+                      for (const id of selectedIds) {
+                        const node = elementsRef.current.find((x) => x.id === id);
+                        if (node?.type === "text") {
+                          sendOp({
+                            kind: "update",
+                            id,
+                            patch: { fontFamily: v } as Partial<BoardElement>,
+                          });
+                        }
+                      }
+                    }}
+                  >
+                    {TEXT_FONT_OPTIONS.map((o) => (
+                      <option key={o.value} value={o.value}>
+                        {o.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="toolbarLabel">
+                  Size
+                  <select
+                    className="toolbarSelect toolbarSelectNarrow"
+                    value={textSize}
+                    onPointerDown={(e) => e.stopPropagation()}
+                    onChange={(e) => {
+                      const n = Number(e.target.value);
+                      setTextSize(n);
+                      for (const id of selectedIds) {
+                        const node = elementsRef.current.find((x) => x.id === id);
+                        if (node?.type === "text") {
+                          sendOp({
+                            kind: "update",
+                            id,
+                            patch: { fontSize: n } as Partial<BoardElement>,
+                          });
+                        }
+                      }
+                    }}
+                  >
+                    {TEXT_SIZES.map((s) => (
+                      <option key={s} value={s}>
+                        {s}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="toolbarLabel">
+                  Text color
+                  <select
+                    className="toolbarSelect"
+                    value={textColor}
+                    onPointerDown={(e) => e.stopPropagation()}
+                    onChange={(e) => {
+                      const v = e.target.value;
+                      setTextColor(v);
+                      for (const id of selectedIds) {
+                        const node = elementsRef.current.find((x) => x.id === id);
+                        if (node?.type === "text") {
+                          sendOp({
+                            kind: "update",
+                            id,
+                            patch: { color: v } as Partial<BoardElement>,
+                          });
+                        }
+                      }
+                    }}
+                  >
+                    {!TEXT_COLOR_OPTIONS.some((o) => o.value === textColor) && (
+                      <option value={textColor}>Current</option>
+                    )}
+                    {TEXT_COLOR_OPTIONS.map((o) => (
+                      <option key={o.value} value={o.value}>
+                        {o.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <input
+                  type="color"
+                  className="toolbarColor"
+                  value={/^#[0-9A-Fa-f]{6}$/.test(textColor) ? textColor : "#e8eef7"}
+                  title="Custom text color"
+                  aria-label="Custom text color"
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onChange={(e) => {
+                    const v = e.target.value;
+                    setTextColor(v);
+                    for (const id of selectedIds) {
+                      const node = elementsRef.current.find((x) => x.id === id);
+                      if (node?.type === "text") {
+                        sendOp({
+                          kind: "update",
+                          id,
+                          patch: { color: v } as Partial<BoardElement>,
+                        });
+                      }
+                    }
+                  }}
+                />
+              </div>
+              {elements.some(
+                (e) =>
+                  selectedIds.includes(e.id) &&
+                  (e.type === "postit" || e.type === "image"),
+              ) && (
+                <div className="toolGroup">
+                  <label className="toolbarLabel">
+                    Open link
+                    <input
+                      type="url"
+                      className="toolbarUrl"
+                      placeholder="https://…"
+                      value={linkDraft}
+                      onPointerDown={(e) => e.stopPropagation()}
+                      onChange={(e) => setLinkDraft(e.target.value)}
+                      onBlur={() => {
+                        const v = linkDraft.trim();
+                        const safe = safeExternalUrl(v);
+                        for (const id of selectedIds) {
+                          const node = elementsRef.current.find((x) => x.id === id);
+                          if (node?.type === "postit" || node?.type === "image") {
+                            sendOp({
+                              kind: "update",
+                              id,
+                              patch: { linkUrl: safe ?? "" } as Partial<BoardElement>,
+                            });
+                          }
+                        }
+                        if (safe) setLinkDraft(safe);
+                        else if (v === "") setLinkDraft("");
+                      }}
+                    />
+                  </label>
+                </div>
+              )}
+            </div>
+          </div>
+          <div className="toolbarSection">
+            <div className="toolbarSectionHead">Layer</div>
+            <div className="toolbarSectionBody">
+              <div className="toolGroup">
+                <button
+                  type="button"
+                  className="toolBtn"
+                  onClick={bringForward}
+                  disabled={selectedIds.length === 0}
+                >
+                  Forward
+                </button>
+                <button
+                  type="button"
+                  className="toolBtn"
+                  onClick={sendBackward}
+                  disabled={selectedIds.length === 0}
+                >
+                  Back
+                </button>
+              </div>
+            </div>
+          </div>
         </div>
         <div className="spacer" />
         <button type="button" className="toolBtn" onClick={copyLink}>

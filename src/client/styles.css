@@ -98,6 +98,43 @@ h1, h2 { margin: 0; font-weight: 700; letter-spacing: -0.02em; }
   font-variant-numeric: tabular-nums;
 }
 
+.toolbarSections {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px 20px;
+  min-width: 0;
+}
+
+.toolbarSection {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding-left: 16px;
+  border-left: 1px solid var(--border);
+}
+
+.toolbarSection:first-child {
+  padding-left: 0;
+  border-left: none;
+}
+
+.toolbarSectionHead {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--muted);
+  line-height: 1;
+}
+
+.toolbarSectionBody {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 6px 10px;
+}
+
 .toolGroup { display: flex; gap: 6px; flex-wrap: wrap; align-items: flex-end; }
 
 .toolbarLabel {
