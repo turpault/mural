@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { STORAGE_NAME_KEY, sanitizeBoardId } from "../shared/protocol";
 import { WhiteboardCanvas } from "./components/WhiteboardCanvas";
 
@@ -62,7 +62,7 @@ function NameGate({
 }
 
 export function App() {
-  const boardId = useMemo(() => boardIdFromPath(), []);
+  const boardId = boardIdFromPath();
   const [name, setName] = useState<string | null>(() =>
     typeof localStorage !== "undefined" ? localStorage.getItem(STORAGE_NAME_KEY) : null,
   );

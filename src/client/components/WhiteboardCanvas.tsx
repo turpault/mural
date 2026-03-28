@@ -227,6 +227,17 @@ export function WhiteboardCanvas({
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.code === "Space") {
+        const t = e.target as HTMLElement | null;
+        if (
+          t &&
+          (t.tagName === "INPUT" ||
+            t.tagName === "TEXTAREA" ||
+            t.tagName === "SELECT" ||
+            t.isContentEditable ||
+            t.closest("button, a, [role='button']"))
+        ) {
+          return;
+        }
         e.preventDefault();
         setSpaceDown(true);
       }
@@ -564,6 +575,9 @@ export function WhiteboardCanvas({
       <div
         ref={viewportRef}
         className={"viewport" + (spaceDown ? " panning" : "")}
+        role="region"
+        aria-label="Whiteboard canvas"
+        tabIndex={-1}
         onWheel={onWheel}
         onPointerDown={onViewportDown}
         onPointerMove={onViewportMove}
