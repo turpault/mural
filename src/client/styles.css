@@ -18,7 +18,19 @@
 * { box-sizing: border-box; }
 
 html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); }
-#root { height: 100%; }
+
+/* No incidental text selection (pan/drag); only focused fields are selectable. */
+#root {
+  height: 100%;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+#root :is(input, textarea, select):focus,
+#root [contenteditable="true"]:focus {
+  user-select: text;
+  -webkit-user-select: text;
+}
 
 .home {
   min-height: 100%;
@@ -351,6 +363,8 @@ h1, h2 { margin: 0; font-weight: 700; letter-spacing: -0.02em; }
   color: var(--muted);
   pointer-events: none;
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85);
+  user-select: none;
+  -webkit-user-select: none;
 }
 
 .boardStatusPiece {
@@ -364,7 +378,6 @@ h1, h2 { margin: 0; font-weight: 700; letter-spacing: -0.02em; }
 
 .boardStatusSep {
   color: rgba(139, 155, 180, 0.55);
-  user-select: none;
 }
 
 .boardStatusRev {
@@ -709,6 +722,8 @@ h1, h2 { margin: 0; font-weight: 700; letter-spacing: -0.02em; }
   top: 0;
   transform-origin: 0 0;
   will-change: transform;
+  user-select: none;
+  -webkit-user-select: none;
 }
 
 .gridLayer {
@@ -724,23 +739,16 @@ h1, h2 { margin: 0; font-weight: 700; letter-spacing: -0.02em; }
   pointer-events: none;
 }
 
-.el { position: absolute; box-sizing: border-box; }
+.el {
+  position: absolute;
+  box-sizing: border-box;
+  user-select: none;
+  -webkit-user-select: none;
+}
 .el.selected { outline: 2px solid var(--accent); outline-offset: 2px; }
 .el.locked { outline: 1px dashed rgba(139, 155, 180, 0.55); outline-offset: 2px; }
 .el.selected.locked { outline: 2px dashed var(--accent); outline-offset: 2px; }
 svg.el.locked { outline-offset: 0; }
-
-/* Text fields: no native selection while moving/resizing; select only when focused (editing). */
-.el input,
-.el textarea {
-  user-select: none;
-  -webkit-user-select: none;
-}
-.el input:focus,
-.el textarea:focus {
-  user-select: text;
-  -webkit-user-select: text;
-}
 
 .handle {
   position: absolute;
@@ -764,4 +772,6 @@ svg.el.locked { outline-offset: 0; }
   color: var(--text);
   white-space: nowrap;
   pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
 }
