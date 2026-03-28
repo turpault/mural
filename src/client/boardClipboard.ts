@@ -1,0 +1,150 @@
+import type { BoardElement } from "../shared/protocol";
+
+export const BOARD_CLIPBOARD_MIME = "application/x-collab-whiteboard";
+
+export function isEditableClipboardTarget(): boolean {
+  const t = document.activeElement;
+  if (!t || !(t instanceof HTMLElement)) return false;
+  const tag = t.tagName;
+  if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return true;
+  if (t.isContentEditable) return true;
+  return false;
+}
+
+const PASTE_OFFSET = 28;
+
+export function safeExternalUrl(raw: string | undefined | null): string | null {
+  if (!raw || typeof raw !== "string") return null;
+  const t = raw.trim();
+  if (!t) return null;
+  try {
+    const u = new URL(t, typeof location !== "undefined" ? location.href : undefined);
+    if (u.protocol === "https:" || u.protocol === "http:") return u.href;
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export function safeImageSrc(src: string): string | null {
+  if (typeof src !== "string" || !src) return null;
+  if (src.startsWith("data:image/")) {
+    const m = src.match(/^data:image\/(png|jpeg|jpg|gif|webp);base64,/i);
+    return m ? src : null;
+  }
+  try {
+    const u = new URL(src, typeof location !== "undefined" ? location.href : undefined);
+    if (u.protocol === "https:") return u.href;
+    if (u.protocol === "http:" && typeof location !== "undefined" && location.protocol === "http:")
+      return u.href;
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+function isNum(x: unknown): x is number {
+  return typeof x === "number" && Number.isFinite(x);
+}
+
+export function validateElement(x: unknown): BoardElement | null {
+  if (!x || typeof x !== "object") return null;
+  const o = x as Record<string, unknown>;
+  if (typeof o.id !== "string" || typeof o.type !== "string") return null;
+  if (!isNum(o.x) || !isNum(o.y) || !isNum(o.w) || !isNum(o.h) || !isNum(o.z)) return null;
+
+  switch (o.type) {
+    case "rect":
+      if (
+        typeof o.fill !== "string" ||
+        typeof o.stroke !== "string" ||
+        !isNum(o.strokeWidth) ||
+        !isNum(o.borderRadius)
+      )
+        return null;
+      return o as unknown as BoardElement;
+    case "postit":
+      if (typeof o.text !== "string" || typeof o.color !== "string") return null;
+      if (o.linkUrl !== undefined && typeof o.linkUrl !== "string") return null;
+      return o as unknown as BoardElement;
+    case "text":
+      if (typeof o.content !== "string" || !isNum(o.fontSize) || typeof o.color !== "string")
+        return null;
+      if (o.fontFamily !== undefined && typeof o.fontFamily !== "string") return null;
+      return o as unknown as BoardElement;
+    case "pen":
+      if (typeof o.stroke !== "string" || !isNum(o.strokeWidth) || !Array.isArray(o.points))
+        return null;
+      for (const p of o.points) {
+        if (!p || typeof p !== "object") return null;
+        const q = p as Record<string, unknown>;
+        if (!isNum(q.x) || !isNum(q.y)) return null;
+      }
+      return o as unknown as BoardElement;
+    case "image":
+      if (typeof o.src !== "string" || !safeImageSrc(o.src)) return null;
+      if (o.linkUrl !== undefined && typeof o.linkUrl !== "string") return null;
+      return o as unknown as BoardElement;
+    default:
+      return null;
+  }
+}
+
+export function cloneElementsForPaste(
+  elements: BoardElement[],
+  pasteCenterX: number,
+  pasteCenterY: number,
+  startZ: number,
+): BoardElement[] {
+  if (elements.length === 0) return [];
+  const minX = Math.min(...elements.map((e) => e.x));
+  const minY = Math.min(...elements.map((e) => e.y));
+  let z = startZ;
+  const out: BoardElement[] = [];
+  for (const el of elements) {
+    const raw = structuredClone(el) as Record<string, unknown>;
+    raw.id = crypto.randomUUID();
+    raw.x = el.x - minX + pasteCenterX;
+    raw.y = el.y - minY + pasteCenterY;
+    raw.z = z++;
+    const v = validateElement(raw);
+    if (v) out.push(v);
+  }
+  return out;
+}
+
+export function parseBoardClipboardPayload(raw: string): BoardElement[] | null {
+  try {
+    const data = JSON.parse(raw) as { v?: number; elements?: unknown };
+    if (data?.v !== 1 || !Array.isArray(data.elements)) return null;
+    const out: BoardElement[] = [];
+    for (const item of data.elements) {
+      const el = validateElement(item);
+      if (el) out.push(el);
+    }
+    return out.length ? out : null;
+  } catch {
+    return null;
+  }
+}
+
+export function serializeBoardClipboardPayload(elements: BoardElement[]): string {
+  return JSON.stringify({ v: 1, elements });
+}
+
+export function pickImageFromDataTransfer(cd: DataTransfer): File | null {
+  if (cd.files?.length) {
+    for (let i = 0; i < cd.files.length; i++) {
+      const f = cd.files[i];
+      if (f?.type.startsWith("image/")) return f;
+    }
+  }
+  for (const item of cd.items) {
+    if (item.kind === "file" && item.type.startsWith("image/")) {
+      return item.getAsFile();
+    }
+  }
+  return null;
+}
+
+export { PASTE_OFFSET };

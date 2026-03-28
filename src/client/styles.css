@@ -136,6 +136,61 @@ h1, h2 { margin: 0; font-weight: 700; letter-spacing: -0.02em; }
   flex-shrink: 0;
 }
 
+.toolbarUrl {
+  min-width: 12rem;
+  max-width: 18rem;
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: #0f1419;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+}
+
+.postitLink {
+  margin-top: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #2563eb;
+  text-decoration: underline;
+  word-break: break-all;
+  flex-shrink: 0;
+}
+
+.elImage {
+  position: relative;
+}
+
+.elImageLink {
+  position: absolute;
+  bottom: 8px;
+  right: 8px;
+  z-index: 2;
+  padding: 4px 10px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #fff;
+  background: rgba(15, 20, 25, 0.85);
+  border: 1px solid var(--border);
+  text-decoration: none;
+}
+
+.elImageLink:hover {
+  border-color: var(--accent);
+}
+
+.elImageBad {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  padding: 8px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
 .toolBtn {
   padding: 8px 10px;
   border-radius: 8px;

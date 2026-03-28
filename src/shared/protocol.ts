@@ -6,7 +6,8 @@ export type BoardElement =
   | RectElement
   | PostItElement
   | TextElement
-  | PenElement;
+  | PenElement
+  | ImageElement;
 
 export type RectElement = {
   id: string;
@@ -32,6 +33,8 @@ export type PostItElement = {
   z: number;
   text: string;
   color: string;
+  /** http(s) URL; opens in new tab when set */
+  linkUrl?: string;
 };
 
 export type TextElement = {
@@ -61,6 +64,19 @@ export type PenElement = {
   strokeWidth: number;
   /** Normalized points 0..1 relative to element w,h bbox */
   points: { x: number; y: number }[];
+};
+
+export type ImageElement = {
+  id: string;
+  type: "image";
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  z: number;
+  /** data:image/…;base64,… or https URL */
+  src: string;
+  linkUrl?: string;
 };
 
 export type BoardSnapshot = {

@@ -1,6 +1,17 @@
 import type { CSSProperties } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { BoardElement, PenElement, ToolKind } from "../../shared/protocol";
+import {
+  BOARD_CLIPBOARD_MIME,
+  cloneElementsForPaste,
+  isEditableClipboardTarget,
+  parseBoardClipboardPayload,
+  PASTE_OFFSET,
+  pickImageFromDataTransfer,
+  safeExternalUrl,
+  safeImageSrc,
+  serializeBoardClipboardPayload,
+} from "../boardClipboard";
 import { useBoardWs } from "../useBoardWs";
 
 type View = { x: number; y: number; scale: number };
@@ -188,6 +199,7 @@ export function WhiteboardCanvas({
   const [textFont, setTextFont] = useState(DEFAULT_TEXT_FONT);
   const [textSize, setTextSize] = useState(20);
   const [textColor, setTextColor] = useState("#e8eef7");
+  const [linkDraft, setLinkDraft] = useState("");
   const [view, setView] = useState<View>({ x: 80, y: 60, scale: 1 });
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [spaceDown, setSpaceDown] = useState(false);
@@ -245,6 +257,128 @@ export function WhiteboardCanvas({
       }
     }
   }, [selectedIds]);
+
+  useEffect(() => {
+    for (const id of selectedIds) {
+      const node = elementsRef.current.find((x) => x.id === id);
+      if (node?.type === "postit" || node?.type === "image") {
+        setLinkDraft(node.linkUrl?.trim() ?? "");
+        return;
+      }
+    }
+    setLinkDraft("");
+  }, [selectedIds]);
+
+  const getPasteCenterWorld = useCallback(() => {
+    const vp = viewportRef.current;
+    if (!vp) return { x: 0, y: 0 };
+    const rect = vp.getBoundingClientRect();
+    const v = viewRef.current;
+    return {
+      x: (rect.width / 2 - v.x) / v.scale,
+      y: (rect.height / 2 - v.y) / v.scale,
+    };
+  }, []);
+
+  const pasteElementsFromClipboard = useCallback(
+    (toPaste: BoardElement[]) => {
+      if (toPaste.length === 0) return;
+      const { x, y } = getPasteCenterWorld();
+      const clones = cloneElementsForPaste(
+        toPaste,
+        x + PASTE_OFFSET,
+        y + PASTE_OFFSET,
+        maxZOf(elementsRef.current) + 1,
+      );
+      const ids: string[] = [];
+      for (const c of clones) {
+        sendOp({ kind: "add", element: c });
+        ids.push(c.id);
+      }
+      setSelectedIds(ids);
+    },
+    [getPasteCenterWorld, sendOp],
+  );
+
+  const pasteImageFromFile = useCallback(
+    (file: File) => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        const dataUrl = reader.result as string;
+        const safe = safeImageSrc(dataUrl);
+        if (!safe) return;
+        const img = new Image();
+        img.onload = () => {
+          let w = img.naturalWidth;
+          let h = img.naturalHeight;
+          const maxDim = 720;
+          if (w > maxDim || h > maxDim) {
+            const s = maxDim / Math.max(w, h);
+            w *= s;
+            h *= s;
+          }
+          w = Math.max(MIN_SIZE, Math.round(w));
+          h = Math.max(MIN_SIZE, Math.round(h));
+          const { x: cx, y: cy } = getPasteCenterWorld();
+          const id = crypto.randomUUID();
+          const el: BoardElement = {
+            id,
+            type: "image",
+            x: cx - w / 2 + PASTE_OFFSET,
+            y: cy - h / 2 + PASTE_OFFSET,
+            w,
+            h,
+            z: maxZOf(elementsRef.current) + 1,
+            src: safe,
+          };
+          sendOp({ kind: "add", element: el });
+          setSelectedIds([id]);
+        };
+        img.src = safe;
+      };
+      reader.readAsDataURL(file);
+    },
+    [getPasteCenterWorld, sendOp],
+  );
+
+  useEffect(() => {
+    const onCopy = (e: ClipboardEvent) => {
+      if (isEditableClipboardTarget()) return;
+      if (selectedIds.length === 0) return;
+      const els = selectedIds
+        .map((id) => elementsRef.current.find((x) => x.id === id))
+        .filter((x): x is BoardElement => !!x);
+      e.preventDefault();
+      const json = serializeBoardClipboardPayload(els);
+      e.clipboardData?.setData(BOARD_CLIPBOARD_MIME, json);
+      e.clipboardData?.setData("text/plain", json);
+    };
+    const onPaste = (e: ClipboardEvent) => {
+      if (isEditableClipboardTarget()) return;
+      const cd = e.clipboardData;
+      if (!cd) return;
+      const json = cd.getData(BOARD_CLIPBOARD_MIME) || cd.getData("text/plain");
+      if (json.trim()) {
+        const parsed = parseBoardClipboardPayload(json);
+        if (parsed?.length) {
+          e.preventDefault();
+          pasteElementsFromClipboard(parsed);
+          return;
+        }
+      }
+      const imgFile = pickImageFromDataTransfer(cd);
+      if (imgFile) {
+        e.preventDefault();
+        void pasteImageFromFile(imgFile);
+      }
+    };
+    window.addEventListener("copy", onCopy);
+    window.addEventListener("paste", onPaste);
+    return () => {
+      window.removeEventListener("copy", onCopy);
+      window.removeEventListener("paste", onPaste);
+    };
+  }, [pasteElementsFromClipboard, pasteImageFromFile, selectedIds]);
 
   const queueTextPatch = useCallback(
     (id: string, patch: Partial<BoardElement>) => {
@@ -373,7 +507,8 @@ export function WhiteboardCanvas({
           m.base.type === "rect" ||
           m.base.type === "postit" ||
           m.base.type === "text" ||
-          m.base.type === "pen"
+          m.base.type === "pen" ||
+          m.base.type === "image"
             ? {
                 x: m.base.x,
                 y: m.base.y,
@@ -567,7 +702,8 @@ export function WhiteboardCanvas({
         (node.type === "rect" ||
           node.type === "postit" ||
           node.type === "text" ||
-          node.type === "pen")
+          node.type === "pen" ||
+          node.type === "image")
       ) {
         starts[id] = { x: node.x, y: node.y };
       }
@@ -662,7 +798,7 @@ export function WhiteboardCanvas({
               className={"toolBtn" + (tool === k ? " active" : "")}
               title={
                 k === "select"
-                  ? "Shift, Ctrl, or ⌘-click to add or remove from selection"
+                  ? "Shift/Ctrl/⌘-click: multi-select. ⌘C/⌘V: copy & paste shapes. Paste images on the canvas."
                   : undefined
               }
               onClick={() => setTool(k)}
@@ -816,6 +952,41 @@ export function WhiteboardCanvas({
             }}
           />
         </div>
+        {elements.some(
+          (e) =>
+            selectedIds.includes(e.id) &&
+            (e.type === "postit" || e.type === "image"),
+        ) && (
+          <div className="toolGroup">
+            <label className="toolbarLabel">
+              Open link
+              <input
+                type="url"
+                className="toolbarUrl"
+                placeholder="https://…"
+                value={linkDraft}
+                onPointerDown={(e) => e.stopPropagation()}
+                onChange={(e) => setLinkDraft(e.target.value)}
+                onBlur={() => {
+                  const v = linkDraft.trim();
+                  const safe = safeExternalUrl(v);
+                  for (const id of selectedIds) {
+                    const node = elementsRef.current.find((x) => x.id === id);
+                    if (node?.type === "postit" || node?.type === "image") {
+                      sendOp({
+                        kind: "update",
+                        id,
+                        patch: { linkUrl: safe ?? "" } as Partial<BoardElement>,
+                      });
+                    }
+                  }
+                  if (safe) setLinkDraft(safe);
+                  else if (v === "") setLinkDraft("");
+                }}
+              />
+            </label>
+          </div>
+        )}
         <div className="toolGroup">
           <button
             type="button"
@@ -976,6 +1147,8 @@ function BoardItem({
           boxShadow: "0 10px 30px rgba(0,0,0,0.35)",
           padding: 10,
           cursor: tool === "select" ? "move" : "default",
+          display: "flex",
+          flexDirection: "column",
         }}
         onPointerDown={onBodyDown}
       >
@@ -988,7 +1161,8 @@ function BoardItem({
           }}
           style={{
             width: "100%",
-            height: "100%",
+            flex: 1,
+            minHeight: 0,
             resize: "none",
             border: "none",
             background: "transparent",
@@ -998,6 +1172,63 @@ function BoardItem({
           }}
           onPointerDown={(e) => e.stopPropagation()}
         />
+        {safeExternalUrl(el.linkUrl) && (
+          <a
+            className="postitLink"
+            href={safeExternalUrl(el.linkUrl)!}
+            target="_blank"
+            rel="noopener noreferrer"
+            onPointerDown={(e) => e.stopPropagation()}
+          >
+            Open link
+          </a>
+        )}
+      </div>
+    );
+  }
+
+  if (el.type === "image") {
+    const href = safeExternalUrl(el.linkUrl);
+    const src = safeImageSrc(el.src);
+    return (
+      <div
+        className={"el elImage" + (selected ? " selected" : "")}
+        style={{
+          ...common,
+          cursor: tool === "select" ? "move" : "default",
+          overflow: "hidden",
+          borderRadius: 8,
+          background: "#0f1419",
+        }}
+        onPointerDown={onBodyDown}
+      >
+        {src ? (
+          <img
+            src={src}
+            alt=""
+            draggable={false}
+            style={{
+              width: "100%",
+              height: "100%",
+              objectFit: "cover",
+              display: "block",
+              pointerEvents: "none",
+            }}
+          />
+        ) : (
+          <span className="elImageBad">Invalid image</span>
+        )}
+        {href && (
+          <a
+            className="elImageLink"
+            href={href}
+            target="_blank"
+            rel="noopener noreferrer"
+            onPointerDown={(e) => e.stopPropagation()}
+          >
+            Open link
+          </a>
+        )}
       </div>
     );
   }
