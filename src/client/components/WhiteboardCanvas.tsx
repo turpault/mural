@@ -1231,6 +1231,13 @@ export function WhiteboardCanvas({
 
       const mod = e.metaKey || e.ctrlKey;
 
+      if (mod && (e.key === "a" || e.key === "A")) {
+        e.preventDefault();
+        setTool("select");
+        setSelectedIds(elementsRef.current.map((el) => el.id));
+        return;
+      }
+
       if ((e.key === "Delete" || e.key === "Backspace") && selectedIds.length > 0) {
         e.preventDefault();
         for (const id of selectedIds) {
@@ -1330,6 +1337,7 @@ export function WhiteboardCanvas({
   }, [
     selectedIds,
     sendOp,
+    setTool,
     undo,
     redo,
     bringForward,
