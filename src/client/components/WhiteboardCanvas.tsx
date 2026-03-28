@@ -516,6 +516,8 @@ export function WhiteboardCanvas({
   const [tool, setTool] = useState<ToolKind>("select");
   const [rectRounded, setRectRounded] = useState(true);
   const [postitColor, setPostitColor] = useState(POSTIT_COLOR_META[0]!.value);
+  const [rectFillColor, setRectFillColor] = useState("#1e2a3f");
+  const [shapeStrokeColor, setShapeStrokeColor] = useState("#5b8cff");
   const [textFont, setTextFont] = useState(DEFAULT_TEXT_FONT);
   const [textSize, setTextSize] = useState(20);
   const [textColor, setTextColor] = useState("#e8eef7");
@@ -715,6 +717,10 @@ export function WhiteboardCanvas({
     () => selectedElements.some((e) => e.type === "postit"),
     [selectedElements],
   );
+  const selectionHasPen = useMemo(
+    () => selectedElements.some((e) => e.type === "pen"),
+    [selectedElements],
+  );
   const showLinkRow = useMemo(
     () =>
       selectedElements.some(
@@ -725,6 +731,8 @@ export function WhiteboardCanvas({
   );
 
   const showRectCorners = tool === "rect" || selectionHasRect;
+  const showRectFillColor = selectionHasRect;
+  const showShapeStrokeColor = selectionHasRect && selectionHasPen;
   const showStickyColor = tool === "postit" || selectionHasPostit;
   const showTypoToolbar =
     selectionHasTypography ||
@@ -734,10 +742,19 @@ export function WhiteboardCanvas({
 
   const attributesBarHasContent =
     showRectCorners ||
+    showRectFillColor ||
+    showShapeStrokeColor ||
     showStickyColor ||
     showTypoToolbar ||
     showLinkRow ||
     showLayerControls;
+
+  const rectFillApplyDisabled = !selectedElements.some(
+    (e) => e.type === "rect" && !e.locked,
+  );
+  const shapeStrokeApplyDisabled = !selectedElements.some(
+    (e) => (e.type === "rect" || e.type === "pen") && !e.locked,
+  );
 
   const attrBarRef = useRef<HTMLDivElement | null>(null);
   const [attrBarStyle, setAttrBarStyle] = useState<{
@@ -917,6 +934,31 @@ export function WhiteboardCanvas({
       if (el?.type === "rect") {
         setRectRounded(el.borderRadius > 0);
         break;
+      }
+    }
+    let hasRectSel = false;
+    let hasPenSel = false;
+    for (const id of selectedIds) {
+      const el = elementsRef.current.find((e) => e.id === id);
+      if (el?.type === "rect") hasRectSel = true;
+      if (el?.type === "pen") hasPenSel = true;
+    }
+    if (hasRectSel) {
+      for (const id of selectedIds) {
+        const el = elementsRef.current.find((e) => e.id === id);
+        if (el?.type === "rect") {
+          setRectFillColor(el.fill);
+          break;
+        }
+      }
+    }
+    if (hasRectSel && hasPenSel) {
+      for (const id of selectedIds) {
+        const el = elementsRef.current.find((e) => e.id === id);
+        if (el?.type === "rect" || el?.type === "pen") {
+          setShapeStrokeColor(el.stroke);
+          break;
+        }
       }
     }
   }, [selectedIds, elements]);
@@ -1429,7 +1471,7 @@ export function WhiteboardCanvas({
           w: bw,
           h: bh,
           z: allocateZ(),
-          stroke: "#e8eef7",
+          stroke: shapeStrokeColor,
           strokeWidth: 3,
           points: norm,
         };
@@ -1444,7 +1486,15 @@ export function WhiteboardCanvas({
       window.removeEventListener("pointerup", onUp);
       window.removeEventListener("pointercancel", onUp);
     };
-  }, [allocateZ, flushMove, flushResize, scheduleMove, scheduleResize, sendOp]);
+  }, [
+    allocateZ,
+    flushMove,
+    flushResize,
+    scheduleMove,
+    scheduleResize,
+    sendOp,
+    shapeStrokeColor,
+  ]);
 
   useEffect(() => {
     const vp = viewportRef.current;
@@ -1520,8 +1570,8 @@ export function WhiteboardCanvas({
           w: 200,
           h: 120,
           z,
-          fill: "#1e2a3f",
-          stroke: "#5b8cff",
+          fill: rectFillColor,
+          stroke: shapeStrokeColor,
           strokeWidth: 2,
           borderRadius: rectRounded ? 14 : 0,
           content: "",
@@ -1796,6 +1846,8 @@ export function WhiteboardCanvas({
         >
           <div className="toolbarSections">
             {(showRectCorners ||
+              showRectFillColor ||
+              showShapeStrokeColor ||
               showStickyColor ||
               showTypoToolbar ||
               showLinkRow) && (
@@ -1815,6 +1867,120 @@ export function WhiteboardCanvas({
                           {t("rect.rounded")}
                         </button>
                       </label>
+                    </div>
+                  )}
+                  {showRectFillColor && (
+                    <div className="toolGroup">
+                      <label className="toolbarLabel">
+                        {t("rect.fillColor")}
+                        <select
+                          className="toolbarSelect"
+                          value={rectFillColor}
+                          disabled={rectFillApplyDisabled}
+                          onPointerDown={(e) => e.stopPropagation()}
+                          onChange={(e) => {
+                            const v = e.target.value;
+                            setRectFillColor(v);
+                            for (const id of selectedIds) {
+                              const node = elementsRef.current.find((x) => x.id === id);
+                              if (node?.type === "rect" && !node.locked) {
+                                sendOp({ kind: "update", id, patch: { fill: v } });
+                              }
+                            }
+                          }}
+                        >
+                          {!TEXT_COLOR_META.some((o) => o.value === rectFillColor) && (
+                            <option value={rectFillColor}>{t("typo.current")}</option>
+                          )}
+                          {textColorOptions.map((o) => (
+                            <option key={o.value} value={o.value}>
+                              {o.label}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <input
+                        type="color"
+                        className="toolbarColor"
+                        value={
+                          /^#[0-9A-Fa-f]{6}$/.test(rectFillColor)
+                            ? rectFillColor
+                            : "#1e2a3f"
+                        }
+                        title={t("rect.fillCustom")}
+                        aria-label={t("rect.fillCustom")}
+                        disabled={rectFillApplyDisabled}
+                        onPointerDown={(e) => e.stopPropagation()}
+                        onChange={(e) => {
+                          const v = e.target.value;
+                          setRectFillColor(v);
+                          for (const id of selectedIds) {
+                            const node = elementsRef.current.find((x) => x.id === id);
+                            if (node?.type === "rect" && !node.locked) {
+                              sendOp({ kind: "update", id, patch: { fill: v } });
+                            }
+                          }
+                        }}
+                      />
+                    </div>
+                  )}
+                  {showShapeStrokeColor && (
+                    <div className="toolGroup">
+                      <label className="toolbarLabel">
+                        {t("rect.strokePenColor")}
+                        <select
+                          className="toolbarSelect"
+                          value={shapeStrokeColor}
+                          disabled={shapeStrokeApplyDisabled}
+                          onPointerDown={(e) => e.stopPropagation()}
+                          onChange={(e) => {
+                            const v = e.target.value;
+                            setShapeStrokeColor(v);
+                            for (const id of selectedIds) {
+                              const node = elementsRef.current.find((x) => x.id === id);
+                              if (node?.type === "rect" && !node.locked) {
+                                sendOp({ kind: "update", id, patch: { stroke: v } });
+                              } else if (node?.type === "pen" && !node.locked) {
+                                sendOp({ kind: "update", id, patch: { stroke: v } });
+                              }
+                            }
+                          }}
+                        >
+                          {!TEXT_COLOR_META.some((o) => o.value === shapeStrokeColor) && (
+                            <option value={shapeStrokeColor}>{t("typo.current")}</option>
+                          )}
+                          {textColorOptions.map((o) => (
+                            <option key={o.value} value={o.value}>
+                              {o.label}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <input
+                        type="color"
+                        className="toolbarColor"
+                        value={
+                          /^#[0-9A-Fa-f]{6}$/.test(shapeStrokeColor)
+                            ? shapeStrokeColor
+                            : "#5b8cff"
+                        }
+                        title={t("rect.strokePenCustom")}
+                        aria-label={t("rect.strokePenCustom")}
+                        disabled={shapeStrokeApplyDisabled}
+                        onPointerDown={(e) => e.stopPropagation()}
+                        onChange={(e) => {
+                          const v = e.target.value;
+                          setShapeStrokeColor(v);
+                          for (const id of selectedIds) {
+                            const node = elementsRef.current.find((x) => x.id === id);
+                            if (node?.type === "rect" && !node.locked) {
+                              sendOp({ kind: "update", id, patch: { stroke: v } });
+                            } else if (node?.type === "pen" && !node.locked) {
+                              sendOp({ kind: "update", id, patch: { stroke: v } });
+                            }
+                          }
+                        }}
+                      />
                     </div>
                   )}
               {showStickyColor && (

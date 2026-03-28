@@ -60,6 +60,10 @@ export const EN_MESSAGES = {
   "rect.rounded": "Rounded",
   "rect.roundedTitle":
     "Rounded corners for new rectangles and selected rects (O)",
+  "rect.fillColor": "Rectangle fill",
+  "rect.fillCustom": "Custom fill color",
+  "rect.strokePenColor": "Border & pen color",
+  "rect.strokePenCustom": "Custom border and pen color",
 
   "sticky.color": "Sticky color",
 
@@ -176,6 +180,10 @@ export const FR_MESSAGES: Record<MessageKey, string> = {
   "rect.rounded": "Arrondis",
   "rect.roundedTitle":
     "Coins arrondis pour les nouveaux rectangles et les rectangles sélectionnés (O)",
+  "rect.fillColor": "Remplissage du rectangle",
+  "rect.fillCustom": "Couleur de remplissage personnalisée",
+  "rect.strokePenColor": "Contour et trait du stylo",
+  "rect.strokePenCustom": "Couleur personnalisée (contour et stylo)",
 
   "sticky.color": "Couleur du post-it",
 
