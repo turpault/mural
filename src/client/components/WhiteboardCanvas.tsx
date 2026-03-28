@@ -236,6 +236,43 @@ function IconZoomFit(): JSX.Element {
   );
 }
 
+/** Stacked pages — past checkpoints / backups */
+function IconBackupHistory(): JSX.Element {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden={true}
+    >
+      <path d="M7 3h8l3 3v12a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z" />
+      <path d="M15 3v4h4" />
+      <path d="M4 8h3a2 2 0 0 1 2 2v11" />
+    </svg>
+  );
+}
+
+/** Offset duplicate — copy board */
+function IconDuplicateBoard(): JSX.Element {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden={true}
+    >
+      <rect x="3" y="3" width="12" height="15" rx="2" />
+      <rect x="8" y="7" width="12" height="15" rx="2" />
+    </svg>
+  );
+}
+
 function IconAlignTop(): JSX.Element {
   return (
     <svg
@@ -2985,22 +3022,26 @@ export function WhiteboardCanvas({
               <div className="toolDockSectionBody">
                 <button
                   type="button"
-                  className="toolBtn toolDockToolBtn"
+                  className="toolBtn toolDockToolBtn toolDockBoardBtn"
                   title={t("backup.openPickerTitle")}
                   aria-label={t("backup.openPickerTitle")}
                   onClick={() => setBackupPickerOpen(true)}
                 >
-                  {t("backup.openPicker")}
+                  <IconBackupHistory />
+                  <span className="toolDockBoardBtnLabel">{t("backup.openPicker")}</span>
                 </button>
                 <button
                   type="button"
-                  className="toolBtn toolDockToolBtn"
+                  className="toolBtn toolDockToolBtn toolDockBoardBtn"
                   title={t("backup.duplicateBoardTitle")}
                   aria-label={t("backup.duplicateBoardTitle")}
                   disabled={!connected || duplicateBusy}
                   onClick={() => void duplicateBoard()}
                 >
-                  {duplicateBusy ? t("backup.duplicating") : t("backup.duplicateBoard")}
+                  <IconDuplicateBoard />
+                  <span className="toolDockBoardBtnLabel">
+                    {duplicateBusy ? t("backup.duplicating") : t("backup.duplicateBoard")}
+                  </span>
                 </button>
               </div>
             </div>

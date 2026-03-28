@@ -453,6 +453,30 @@ h1, h2 { margin: 0; font-weight: 700; letter-spacing: -0.02em; }
   flex-shrink: 0;
 }
 
+.toolDock .toolBtn.toolDockToolBtn.toolDockBoardBtn {
+  aspect-ratio: unset;
+  min-height: 0;
+  flex-direction: column;
+  gap: 5px;
+  padding: 8px 4px 7px;
+  font-size: 9px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.toolDock .toolBtn.toolDockToolBtn.toolDockBoardBtn svg {
+  width: 20px;
+  height: 20px;
+}
+
+.toolDockBoardBtnLabel {
+  display: block;
+  max-width: 100%;
+  text-align: center;
+  word-break: break-word;
+  hyphens: auto;
+}
+
 .toolDock .toolBtnIcon {
   width: auto;
   flex: 1;
