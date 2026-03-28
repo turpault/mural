@@ -978,6 +978,16 @@ function overviewRectForBirdEye(
 type Mode =
   | { kind: "pan"; sx: number; sy: number; vx: number; vy: number }
   | {
+      kind: "pendingMove";
+      primaryId: string;
+      ox: number;
+      oy: number;
+      starts: Record<string, { x: number; y: number }>;
+      primaryStart: { x: number; y: number };
+      pointerClientX: number;
+      pointerClientY: number;
+    }
+  | {
       kind: "move";
       primaryId: string;
       ox: number;
@@ -1110,6 +1120,26 @@ export function WhiteboardCanvas({
   const [view, setView] = useState<View>({ x: 80, y: 60, scale: 1 });
   const [viewportSize, setViewportSize] = useState({ w: 800, h: 600 });
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const selectedIdsRef = useRef(selectedIds);
+  selectedIdsRef.current = selectedIds;
+
+  /** After a click-without-drag on a text-bearing item, second click on its field may focus (select tool). */
+  const textEditArmedIdRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    const armed = textEditArmedIdRef.current;
+    if (armed === null) return;
+    if (selectedIds.length !== 1 || selectedIds[0] !== armed) {
+      textEditArmedIdRef.current = null;
+    }
+  }, [selectedIds]);
+
+  useEffect(() => {
+    if (tool !== "select") {
+      textEditArmedIdRef.current = null;
+    }
+  }, [tool]);
+
   const [spaceDown, setSpaceDown] = useState(false);
   const [resizePreview, setResizePreview] = useState<{
     id: string;
@@ -2019,6 +2049,42 @@ export function WhiteboardCanvas({
     [optimisticLayoutById],
   );
 
+  const beginPendingMoveFromPointer = useCallback(
+    (e: React.PointerEvent, el: BoardElement, nextSel: string[]) => {
+      const vp = viewportRef.current;
+      if (!vp) return;
+      const rect = vp.getBoundingClientRect();
+      const w = clientToWorld(e.clientX, e.clientY, rect, viewRef.current);
+      const starts: Record<string, { x: number; y: number }> = {};
+      for (const id of nextSel) {
+        const node = elementsRef.current.find((x) => x.id === id);
+        if (
+          node &&
+          (node.type === "rect" ||
+            node.type === "postit" ||
+            node.type === "text" ||
+            node.type === "pen" ||
+            node.type === "image")
+        ) {
+          const o = optimisticLayoutById[id];
+          starts[id] = { x: o?.x ?? node.x, y: o?.y ?? node.y };
+        }
+      }
+      modeRef.current = {
+        kind: "pendingMove",
+        primaryId: el.id,
+        ox: w.x - el.x,
+        oy: w.y - el.y,
+        primaryStart: { x: el.x, y: el.y },
+        starts,
+        pointerClientX: e.clientX,
+        pointerClientY: e.clientY,
+      };
+      (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    },
+    [optimisticLayoutById],
+  );
+
   const beginSelectDragFromPointer = useCallback(
     (e: React.PointerEvent, el: BoardElement, nextSel: string[]) => {
       setSelectedIds(nextSel);
@@ -2174,7 +2240,7 @@ export function WhiteboardCanvas({
   useEffect(() => {
     const onMove = (e: PointerEvent) => {
       const vp = viewportRef.current;
-      const m = modeRef.current;
+      let m = modeRef.current;
       if (!vp || !m) return;
       const rect = vp.getBoundingClientRect();
       const v = viewRef.current;
@@ -2183,6 +2249,21 @@ export function WhiteboardCanvas({
         const dy = e.clientY - m.sy;
         setView({ ...v, x: m.vx + dx, y: m.vy + dy });
         return;
+      }
+      if (m.kind === "pendingMove") {
+        const dx = e.clientX - m.pointerClientX;
+        const dy = e.clientY - m.pointerClientY;
+        if (Math.hypot(dx, dy) < 4) return;
+        const promoted = {
+          kind: "move" as const,
+          primaryId: m.primaryId,
+          ox: m.ox,
+          oy: m.oy,
+          starts: m.starts,
+          primaryStart: m.primaryStart,
+        };
+        modeRef.current = promoted;
+        m = promoted;
       }
       const w = clientToWorld(e.clientX, e.clientY, rect, v);
       if (m.kind === "move") {
@@ -2253,6 +2334,23 @@ export function WhiteboardCanvas({
       const m = modeRef.current;
       modeRef.current = null;
       setMarqueeBox(null);
+
+      if (m?.kind === "pendingMove") {
+        const sid = selectedIdsRef.current;
+        const node = elementsRef.current.find((x) => x.id === m.primaryId);
+        if (
+          node &&
+          !node.locked &&
+          (node.type === "text" ||
+            node.type === "postit" ||
+            node.type === "rect") &&
+          sid.length === 1 &&
+          sid[0] === m.primaryId
+        ) {
+          textEditArmedIdRef.current = m.primaryId;
+        }
+        return;
+      }
 
       if (m?.kind === "marquee") {
         const x1 = Math.min(m.x0, m.x1);
@@ -2523,9 +2621,19 @@ export function WhiteboardCanvas({
         (el.type === "text" && t.tagName === "INPUT") ||
         (el.type === "postit" && t.tagName === "TEXTAREA") ||
         (el.type === "rect" && t.tagName === "TEXTAREA");
-      if (hitInnerEditor) return;
+      if (hitInnerEditor) {
+        const allowFocus =
+          nextSel.length === 1 &&
+          nextSel[0] === el.id &&
+          textEditArmedIdRef.current === el.id;
+        if (allowFocus) {
+          textEditArmedIdRef.current = null;
+          return;
+        }
+        e.preventDefault();
+      }
 
-      startMoveGestureFromPointer(e, el, nextSel);
+      beginPendingMoveFromPointer(e, el, nextSel);
       return;
     }
 
