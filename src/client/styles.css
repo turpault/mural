@@ -219,6 +219,68 @@ h1, h2 { margin: 0; font-weight: 700; letter-spacing: -0.02em; }
 
 /* Image uses .el (absolute). Do not add position:relative on .elImage — it overrode .el and broke layout. */
 
+.elItemLockIcon {
+  position: absolute;
+  bottom: 5px;
+  left: 5px;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  margin: 0;
+  border: none;
+  border-radius: 5px;
+  color: rgba(180, 195, 220, 0.65);
+  background: rgba(8, 12, 18, 0.4);
+  cursor: pointer;
+  opacity: 0.5;
+  backdrop-filter: blur(5px);
+  -webkit-backdrop-filter: blur(5px);
+  transition: opacity 0.14s ease, color 0.14s ease, background 0.14s ease;
+}
+
+.elItemLockIcon:hover {
+  opacity: 1;
+  color: #e8eef7;
+  background: rgba(18, 24, 32, 0.78);
+}
+
+.elItemLockIcon:focus {
+  outline: none;
+}
+
+.elItemLockIcon:focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: 1px;
+  opacity: 1;
+}
+
+.el.locked .elItemLockIcon {
+  opacity: 0.72;
+  color: rgba(200, 210, 230, 0.9);
+}
+
+.el.selected .elItemLockIcon {
+  opacity: 0.72;
+}
+
+.el.selected .elItemLockIcon:hover {
+  opacity: 1;
+}
+
+.elItemLockIcon svg {
+  width: 12px;
+  height: 12px;
+  flex-shrink: 0;
+}
+
+.elPenHost {
+  overflow: visible;
+}
+
 .elItemLinkIcon {
   position: absolute;
   bottom: 6px;

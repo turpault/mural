@@ -118,6 +118,70 @@ function ItemLinkAnchor({ href }: { href: string }) {
   );
 }
 
+function IconLockClosed() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden={true}
+    >
+      <rect x="5" y="11" width="14" height="10" rx="2" />
+      <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+    </svg>
+  );
+}
+
+function IconLockOpen() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden={true}
+    >
+      <rect x="5" y="11" width="14" height="10" rx="2" />
+      <path d="M8 11V7a4 4 0 0 1 7.5-1" />
+    </svg>
+  );
+}
+
+function ElementLockChip({
+  elementId,
+  locked,
+  onToggle,
+}: {
+  elementId: string;
+  locked: boolean;
+  onToggle: (id: string) => void;
+}) {
+  return (
+    <button
+      type="button"
+      className="elItemLockIcon"
+      title={
+        locked
+          ? "Unlock — move, resize, and edit"
+          : "Lock — prevent move, resize, and edit"
+      }
+      aria-label={locked ? "Unlock item" : "Lock item"}
+      onPointerDown={(e) => e.stopPropagation()}
+      onClick={(e) => {
+        e.stopPropagation();
+        onToggle(elementId);
+      }}
+    >
+      {locked ? <IconLockClosed /> : <IconLockOpen />}
+    </button>
+  );
+}
+
 const POSTIT_COLOR_OPTIONS: { value: string; label: string }[] = [
   { value: "#fef08a", label: "Yellow" },
   { value: "#fecaca", label: "Pink" },
@@ -422,13 +486,6 @@ export function WhiteboardCanvas({
     [selectedIds, elements],
   );
 
-  const allSelectedLocked = useMemo(
-    () =>
-      selectedIds.length > 0 &&
-      selectedIds.every((id) => elements.find((e) => e.id === id)?.locked),
-    [selectedIds, elements],
-  );
-
   const linkTargetLocked = useMemo(() => {
     for (const id of selectedIds) {
       const n = elements.find((e) => e.id === id);
@@ -710,13 +767,15 @@ export function WhiteboardCanvas({
     [],
   );
 
-  const toggleLockSelection = useCallback(() => {
-    if (selectedIds.length === 0) return;
-    const next = !allSelectedLocked;
-    for (const id of selectedIds) {
-      sendOp({ kind: "update", id, patch: { locked: next } as Partial<BoardElement> });
-    }
-  }, [selectedIds, sendOp, allSelectedLocked]);
+  const toggleElementLock = useCallback((id: string) => {
+    const node = elementsRef.current.find((e) => e.id === id);
+    if (!node) return;
+    sendOp({
+      kind: "update",
+      id,
+      patch: { locked: !node.locked } as Partial<BoardElement>,
+    });
+  }, [sendOp]);
 
   const bringForward = useCallback(() => {
     if (selectedIds.length === 0) return;
@@ -1324,21 +1383,6 @@ export function WhiteboardCanvas({
                   </button>
                 </label>
               </div>
-              {selectedIds.length > 0 && (
-                <div className="toolGroup">
-                  <label className="toolbarLabel">
-                    Lock
-                    <button
-                      type="button"
-                      className={"toolBtn" + (allSelectedLocked ? " active" : "")}
-                      onClick={toggleLockSelection}
-                      title="Locked items cannot be moved, resized, or edited"
-                    >
-                      {allSelectedLocked ? "Locked" : "Unlocked"}
-                    </button>
-                  </label>
-                </div>
-              )}
               <div className="toolGroup">
                 <label className="toolbarLabel">
                   Sticky color
@@ -1731,6 +1775,7 @@ export function WhiteboardCanvas({
                   creationBorderHover={creationBorderHoverId === el.id}
                   onBodyDown={(e) => onElementDown(e, disp)}
                   queueTextPatch={queueTextPatch}
+                  onLockToggle={toggleElementLock}
                 />
                 {selectedIds.length === 1 &&
                   selectedIds[0] === el.id &&
@@ -1798,6 +1843,7 @@ function BoardItem({
   creationBorderHover = false,
   onBodyDown,
   queueTextPatch,
+  onLockToggle,
 }: {
   el: BoardElement;
   selected: boolean;
@@ -1805,6 +1851,7 @@ function BoardItem({
   creationBorderHover?: boolean;
   onBodyDown: (e: React.PointerEvent) => void;
   queueTextPatch: (id: string, patch: Partial<BoardElement>) => void;
+  onLockToggle: (id: string) => void;
 }) {
   const [postitText, setPostitText] = useState(() =>
     el.type === "postit" ? el.text : "",
@@ -1902,6 +1949,7 @@ function BoardItem({
           }}
         />
         {linkHref && <ItemLinkAnchor href={linkHref} />}
+        <ElementLockChip elementId={el.id} locked={locked} onToggle={onLockToggle} />
       </div>
     );
   }
@@ -1963,6 +2011,7 @@ function BoardItem({
           }}
         />
         {linkHref && <ItemLinkAnchor href={linkHref} />}
+        <ElementLockChip elementId={el.id} locked={locked} onToggle={onLockToggle} />
       </div>
     );
   }
@@ -1999,6 +2048,7 @@ function BoardItem({
           <span className="elImageBad">Invalid image</span>
         )}
         {href && <ItemLinkAnchor href={href} />}
+        <ElementLockChip elementId={el.id} locked={locked} onToggle={onLockToggle} />
       </div>
     );
   }
@@ -2045,6 +2095,7 @@ function BoardItem({
             if (!locked && tool !== "select") e.stopPropagation();
           }}
         />
+        <ElementLockChip elementId={el.id} locked={locked} onToggle={onLockToggle} />
       </div>
     );
   }
@@ -2052,22 +2103,28 @@ function BoardItem({
   if (el.type === "pen") {
     const pts = el.points.map((p) => `${p.x * el.w},${p.y * el.h}`).join(" ");
     return (
-      <svg
-        className={elClass("el")}
-        width={el.w}
-        height={el.h}
+      <div
+        className={elClass("el elPenHost")}
         style={{ ...common, overflow: "visible", cursor: bodyCursor }}
         onPointerDown={onBodyDown}
       >
-        <polyline
-          fill="none"
-          stroke={el.stroke}
-          strokeWidth={el.strokeWidth}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          points={pts}
-        />
-      </svg>
+        <svg
+          width={el.w}
+          height={el.h}
+          style={{ display: "block", overflow: "visible", pointerEvents: "none" }}
+          aria-hidden={true}
+        >
+          <polyline
+            fill="none"
+            stroke={el.stroke}
+            strokeWidth={el.strokeWidth}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            points={pts}
+          />
+        </svg>
+        <ElementLockChip elementId={el.id} locked={locked} onToggle={onLockToggle} />
+      </div>
     );
   }
 
