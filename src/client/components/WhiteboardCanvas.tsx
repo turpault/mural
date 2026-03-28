@@ -1,5 +1,12 @@
 import type { CSSProperties } from "react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import type {
   BoardElement,
   PenElement,
@@ -480,6 +487,11 @@ export function WhiteboardCanvas({
 
   const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);
 
+  const selectedElements = useMemo(
+    () => elements.filter((e) => selectedSet.has(e.id)),
+    [elements, selectedSet],
+  );
+
   const selectionHasLocked = useMemo(
     () =>
       selectedIds.some((id) => isBoardElementLocked(elements.find((e) => e.id === id))),
@@ -494,6 +506,19 @@ export function WhiteboardCanvas({
     return false;
   }, [selectedIds, elements]);
 
+  const toggleRectRounded = useCallback(() => {
+    setRectRounded((r) => {
+      const next = !r;
+      for (const id of selectedIds) {
+        const node = elementsRef.current.find((x) => x.id === id);
+        if (node?.type === "rect" && !node.locked) {
+          sendOp({ kind: "update", id, patch: { borderRadius: next ? 14 : 0 } });
+        }
+      }
+      return next;
+    });
+  }, [selectedIds, sendOp]);
+
   const selectionHasTypography = useMemo(
     () =>
       elements.some(
@@ -503,6 +528,132 @@ export function WhiteboardCanvas({
       ),
     [elements, selectedIds],
   );
+
+  const selectionHasRect = useMemo(
+    () => selectedElements.some((e) => e.type === "rect"),
+    [selectedElements],
+  );
+  const selectionHasPostit = useMemo(
+    () => selectedElements.some((e) => e.type === "postit"),
+    [selectedElements],
+  );
+  const showLinkRow = useMemo(
+    () =>
+      selectedElements.some(
+        (e) =>
+          e.type === "postit" || e.type === "image" || e.type === "rect",
+      ),
+    [selectedElements],
+  );
+
+  const showRectCorners = tool === "rect" || selectionHasRect;
+  const showStickyColor = tool === "postit" || selectionHasPostit;
+  const showTypoToolbar =
+    selectionHasTypography ||
+    (selectedIds.length === 0 &&
+      (tool === "text" || tool === "rect" || tool === "postit"));
+  const showLayerControls = selectedIds.length > 0;
+
+  const attributesBarHasContent =
+    showRectCorners ||
+    showStickyColor ||
+    showTypoToolbar ||
+    showLinkRow ||
+    showLayerControls;
+
+  const attrBarRef = useRef<HTMLDivElement | null>(null);
+  const [attrBarStyle, setAttrBarStyle] = useState<{
+    left: number;
+    top: number;
+    transform: string;
+  }>({ left: 0, top: 0, transform: "none" });
+
+  useLayoutEffect(() => {
+    if (!attributesBarHasContent) return;
+
+    const MARGIN = 10;
+    const GAP_ABOVE = 8;
+
+    const update = () => {
+      const vp = viewportRef.current;
+      if (!vp) return;
+      const rect = vp.getBoundingClientRect();
+      const v = viewRef.current;
+
+      if (selectedIds.length === 0) {
+        setAttrBarStyle({
+          left: rect.left + MARGIN,
+          top: rect.top + MARGIN,
+          transform: "none",
+        });
+        return;
+      }
+
+      let minY = Infinity;
+      let minX = Infinity;
+      let maxX = -Infinity;
+      for (const id of selectedIds) {
+        const raw = elements.find((e) => e.id === id);
+        if (!raw) continue;
+        const disp = displayEl(raw, resizePreview, dragBox, optimisticLayoutById);
+        minY = Math.min(minY, disp.y);
+        minX = Math.min(minX, disp.x);
+        maxX = Math.max(maxX, disp.x + disp.w);
+      }
+
+      if (!Number.isFinite(minY)) {
+        setAttrBarStyle({
+          left: rect.left + MARGIN,
+          top: rect.top + MARGIN,
+          transform: "none",
+        });
+        return;
+      }
+
+      const centerWorldX = (minX + maxX) / 2;
+      const leftPx = rect.left + v.x + centerWorldX * v.scale;
+      const topPx = rect.top + v.y + minY * v.scale - GAP_ABOVE;
+
+      const bar = attrBarRef.current;
+      const halfW = (bar?.offsetWidth ?? 280) / 2;
+      const clampedLeft = Math.max(
+        rect.left + MARGIN + halfW,
+        Math.min(rect.right - MARGIN - halfW, leftPx),
+      );
+
+      setAttrBarStyle({
+        left: clampedLeft,
+        top: topPx,
+        transform: "translate(-50%, -100%)",
+      });
+    };
+
+    update();
+    const raf = requestAnimationFrame(update);
+
+    const ro = new ResizeObserver(update);
+    if (viewportRef.current) ro.observe(viewportRef.current);
+    if (attrBarRef.current) ro.observe(attrBarRef.current);
+
+    window.addEventListener("resize", update);
+    window.addEventListener("scroll", update, true);
+    return () => {
+      cancelAnimationFrame(raf);
+      ro.disconnect();
+      window.removeEventListener("resize", update);
+      window.removeEventListener("scroll", update, true);
+    };
+  }, [
+    attributesBarHasContent,
+    selectedIds,
+    elements,
+    view.x,
+    view.y,
+    view.scale,
+    resizePreview,
+    dragBox,
+    optimisticLayoutById,
+  ]);
 
   useEffect(() => {
     if (tool === "select") {
@@ -580,6 +731,13 @@ export function WhiteboardCanvas({
       const el = elementsRef.current.find((e) => e.id === id);
       if (el?.type === "postit") {
         setPostitColor(el.color);
+        break;
+      }
+    }
+    for (const id of selectedIds) {
+      const el = elementsRef.current.find((e) => e.id === id);
+      if (el?.type === "rect") {
+        setRectRounded(el.borderRadius > 0);
         break;
       }
     }
@@ -975,7 +1133,7 @@ export function WhiteboardCanvas({
             return;
           case "KeyO":
             e.preventDefault();
-            setRectRounded((r) => !r);
+            toggleRectRounded();
             return;
           default:
             break;
@@ -999,6 +1157,7 @@ export function WhiteboardCanvas({
     bringForward,
     sendBackward,
     copyLink,
+    toggleRectRounded,
   ]);
 
   useEffect(() => {
@@ -1376,8 +1535,8 @@ export function WhiteboardCanvas({
                   <button
                     type="button"
                     className={"toolBtn" + (rectRounded ? " active" : "")}
-                    onClick={() => setRectRounded((r) => !r)}
-                    title="New rectangles use rounded corners (O)"
+                    onClick={toggleRectRounded}
+                    title="Rounded corners for new rectangles and selected rects (O)"
                   >
                     Rounded
                   </button>
