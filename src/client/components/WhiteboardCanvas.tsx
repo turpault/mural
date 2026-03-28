@@ -84,6 +84,40 @@ function IconRedo() {
   );
 }
 
+function IconExternalLink() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden={true}
+    >
+      <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+      <polyline points="15 3 21 3 21 9" />
+      <line x1="10" y1="14" x2="21" y2="3" />
+    </svg>
+  );
+}
+
+function ItemLinkAnchor({ href }: { href: string }) {
+  return (
+    <a
+      className="elItemLinkIcon"
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      title="Open link"
+      aria-label="Open link"
+      onPointerDown={(e) => e.stopPropagation()}
+    >
+      <IconExternalLink />
+    </a>
+  );
+}
+
 const POSTIT_COLOR_OPTIONS: { value: string; label: string }[] = [
   { value: "#fef08a", label: "Yellow" },
   { value: "#fecaca", label: "Pink" },
@@ -378,15 +412,17 @@ export function WhiteboardCanvas({
   const linkTargetLocked = useMemo(() => {
     for (const id of selectedIds) {
       const n = elements.find((e) => e.id === id);
-      if (n?.type === "postit" || n?.type === "image") return !!n.locked;
+      if (n?.type === "postit" || n?.type === "image" || n?.type === "rect") return !!n.locked;
     }
     return false;
   }, [selectedIds, elements]);
 
-  const selectionHasTextOrRect = useMemo(
+  const selectionHasTypography = useMemo(
     () =>
       elements.some(
-        (e) => selectedIds.includes(e.id) && (e.type === "text" || e.type === "rect"),
+        (e) =>
+          selectedIds.includes(e.id) &&
+          (e.type === "text" || e.type === "rect" || e.type === "postit"),
       ),
     [elements, selectedIds],
   );
@@ -423,7 +459,7 @@ export function WhiteboardCanvas({
   }, [elements]);
 
   useEffect(() => {
-    let syncedText = false;
+    let syncedTypography = false;
     for (const id of selectedIds) {
       const el = elementsRef.current.find((e) => e.id === id);
       if (el?.type === "text") {
@@ -432,17 +468,31 @@ export function WhiteboardCanvas({
         setTextColor(el.color);
         setTextPlacementH(el.textPlacementH ?? "left");
         setTextPlacementV(el.textPlacementV ?? "middle");
-        syncedText = true;
+        syncedTypography = true;
         break;
       }
     }
-    if (!syncedText) {
+    if (!syncedTypography) {
       for (const id of selectedIds) {
         const el = elementsRef.current.find((e) => e.id === id);
         if (el?.type === "rect") {
           setTextFont(el.fontFamily ?? DEFAULT_TEXT_FONT);
           setTextSize(el.fontSize ?? 20);
           setTextColor(el.textColor ?? "#e8eef7");
+          setTextPlacementH(el.textPlacementH ?? "left");
+          setTextPlacementV(el.textPlacementV ?? "top");
+          syncedTypography = true;
+          break;
+        }
+      }
+    }
+    if (!syncedTypography) {
+      for (const id of selectedIds) {
+        const el = elementsRef.current.find((e) => e.id === id);
+        if (el?.type === "postit") {
+          setTextFont(el.fontFamily ?? DEFAULT_TEXT_FONT);
+          setTextSize(el.fontSize ?? 16);
+          setTextColor(el.textColor ?? "#111827");
           setTextPlacementH(el.textPlacementH ?? "left");
           setTextPlacementV(el.textPlacementV ?? "top");
           break;
@@ -461,13 +511,13 @@ export function WhiteboardCanvas({
   useEffect(() => {
     for (const id of selectedIds) {
       const node = elementsRef.current.find((x) => x.id === id);
-      if (node?.type === "postit" || node?.type === "image") {
+      if (node?.type === "postit" || node?.type === "image" || node?.type === "rect") {
         setLinkDraft(node.linkUrl?.trim() ?? "");
         return;
       }
     }
     setLinkDraft("");
-  }, [selectedIds]);
+  }, [selectedIds, elements]);
 
   const getPasteCenterWorld = useCallback(() => {
     const vp = viewportRef.current;
@@ -1051,6 +1101,11 @@ export function WhiteboardCanvas({
           z,
           text: "Note",
           color: postitColor,
+          fontSize: textSize,
+          fontFamily: textFont,
+          textColor: textColor,
+          textPlacementH,
+          textPlacementV,
         },
       });
       return;
@@ -1301,7 +1356,9 @@ export function WhiteboardCanvas({
                       for (const id of selectedIds) {
                         const node = elementsRef.current.find((x) => x.id === id);
                         if (
-                          (node?.type === "text" || node?.type === "rect") &&
+                          (node?.type === "text" ||
+                            node?.type === "rect" ||
+                            node?.type === "postit") &&
                           !node.locked
                         ) {
                           sendOp({
@@ -1335,7 +1392,9 @@ export function WhiteboardCanvas({
                       for (const id of selectedIds) {
                         const node = elementsRef.current.find((x) => x.id === id);
                         if (
-                          (node?.type === "text" || node?.type === "rect") &&
+                          (node?.type === "text" ||
+                            node?.type === "rect" ||
+                            node?.type === "postit") &&
                           !node.locked
                         ) {
                           sendOp({
@@ -1372,6 +1431,12 @@ export function WhiteboardCanvas({
                             patch: { color: v } as Partial<BoardElement>,
                           });
                         } else if (node?.type === "rect" && !node.locked) {
+                          sendOp({
+                            kind: "update",
+                            id,
+                            patch: { textColor: v } as Partial<BoardElement>,
+                          });
+                        } else if (node?.type === "postit" && !node.locked) {
                           sendOp({
                             kind: "update",
                             id,
@@ -1415,12 +1480,18 @@ export function WhiteboardCanvas({
                           id,
                           patch: { textColor: v } as Partial<BoardElement>,
                         });
+                      } else if (node?.type === "postit" && !node.locked) {
+                        sendOp({
+                          kind: "update",
+                          id,
+                          patch: { textColor: v } as Partial<BoardElement>,
+                        });
                       }
                     }
                   }}
                 />
               </div>
-              {selectionHasTextOrRect && (
+              {selectionHasTypography && (
                 <div className="toolGroup">
                   <label className="toolbarLabel">
                     Horizontal
@@ -1434,7 +1505,9 @@ export function WhiteboardCanvas({
                         for (const id of selectedIds) {
                           const node = elementsRef.current.find((x) => x.id === id);
                           if (
-                            (node?.type === "text" || node?.type === "rect") &&
+                            (node?.type === "text" ||
+                              node?.type === "rect" ||
+                              node?.type === "postit") &&
                             !node.locked
                           ) {
                             sendOp({
@@ -1465,7 +1538,9 @@ export function WhiteboardCanvas({
                         for (const id of selectedIds) {
                           const node = elementsRef.current.find((x) => x.id === id);
                           if (
-                            (node?.type === "text" || node?.type === "rect") &&
+                            (node?.type === "text" ||
+                              node?.type === "rect" ||
+                              node?.type === "postit") &&
                             !node.locked
                           ) {
                             sendOp({
@@ -1489,7 +1564,7 @@ export function WhiteboardCanvas({
               {elements.some(
                 (e) =>
                   selectedIds.includes(e.id) &&
-                  (e.type === "postit" || e.type === "image"),
+                  (e.type === "postit" || e.type === "image" || e.type === "rect"),
               ) && (
                 <div className="toolGroup">
                   <label className="toolbarLabel">
@@ -1508,7 +1583,9 @@ export function WhiteboardCanvas({
                         for (const id of selectedIds) {
                           const node = elementsRef.current.find((x) => x.id === id);
                           if (
-                            (node?.type === "postit" || node?.type === "image") &&
+                            (node?.type === "postit" ||
+                              node?.type === "image" ||
+                              node?.type === "rect") &&
                             !node.locked
                           ) {
                             sendOp({
@@ -1753,6 +1830,7 @@ function BoardItem({
     const ph = el.textPlacementH ?? "left";
     const pv = el.textPlacementV ?? "top";
     const fillHeight = pv === "top";
+    const linkHref = safeExternalUrl(el.linkUrl);
     return (
       <div
         className={elClass("el")}
@@ -1767,8 +1845,10 @@ function BoardItem({
           justifyContent: flexJustifyForPlacementV(pv),
           alignItems: "stretch",
           padding: 8,
+          paddingBottom: linkHref ? 36 : 8,
           cursor: bodyCursor,
           boxSizing: "border-box",
+          position: "relative",
         }}
         onPointerDown={onBodyDown}
       >
@@ -1800,11 +1880,19 @@ function BoardItem({
             if (!locked && tool !== "select") e.stopPropagation();
           }}
         />
+        {linkHref && <ItemLinkAnchor href={linkHref} />}
       </div>
     );
   }
 
   if (el.type === "postit") {
+    const fontFamily = el.fontFamily ?? DEFAULT_TEXT_FONT;
+    const fontSize = el.fontSize ?? 16;
+    const tc = el.textColor ?? "#111827";
+    const ph = el.textPlacementH ?? "left";
+    const pv = el.textPlacementV ?? "top";
+    const fillHeight = pv === "top";
+    const linkHref = safeExternalUrl(el.linkUrl);
     return (
       <div
         className={elClass("el")}
@@ -1814,9 +1902,15 @@ function BoardItem({
           borderRadius: 4,
           boxShadow: "0 10px 30px rgba(0,0,0,0.35)",
           padding: 10,
+          paddingBottom: linkHref ? 40 : 10,
           cursor: bodyCursor,
           display: "flex",
           flexDirection: "column",
+          justifyContent: flexJustifyForPlacementV(pv),
+          alignItems: "stretch",
+          position: "relative",
+          overflow: "hidden",
+          boxSizing: "border-box",
         }}
         onPointerDown={onBodyDown}
       >
@@ -1830,31 +1924,25 @@ function BoardItem({
           }}
           style={{
             width: "100%",
-            flex: 1,
+            flex: fillHeight ? 1 : "0 1 auto",
             minHeight: 0,
+            maxHeight: fillHeight ? undefined : "100%",
             resize: "none",
             border: "none",
             background: "transparent",
-            font: "inherit",
-            color: "#111827",
+            color: tc,
+            fontSize,
+            fontFamily,
+            lineHeight: 1.35,
             outline: "none",
             cursor: "inherit",
+            textAlign: ph,
           }}
           onPointerDown={(e) => {
             if (!locked && tool !== "select") e.stopPropagation();
           }}
         />
-        {safeExternalUrl(el.linkUrl) && (
-          <a
-            className="postitLink"
-            href={safeExternalUrl(el.linkUrl)!}
-            target="_blank"
-            rel="noopener noreferrer"
-            onPointerDown={(e) => e.stopPropagation()}
-          >
-            Open link
-          </a>
-        )}
+        {linkHref && <ItemLinkAnchor href={linkHref} />}
       </div>
     );
   }
@@ -1890,17 +1978,7 @@ function BoardItem({
         ) : (
           <span className="elImageBad">Invalid image</span>
         )}
-        {href && (
-          <a
-            className="elImageLink"
-            href={href}
-            target="_blank"
-            rel="noopener noreferrer"
-            onPointerDown={(e) => e.stopPropagation()}
-          >
-            Open link
-          </a>
-        )}
+        {href && <ItemLinkAnchor href={href} />}
       </div>
     );
   }

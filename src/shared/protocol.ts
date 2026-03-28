@@ -36,6 +36,8 @@ export type RectElement = {
   textColor?: string;
   textPlacementH?: TextPlacementH;
   textPlacementV?: TextPlacementV;
+  /** http(s) URL; opens in new tab when set */
+  linkUrl?: string;
 };
 
 export type PostItElement = {
@@ -48,7 +50,14 @@ export type PostItElement = {
   z: number;
   locked?: boolean;
   text: string;
+  /** Sticky background */
   color: string;
+  fontSize?: number;
+  fontFamily?: string;
+  /** Ink color (distinct from sticky `color`) */
+  textColor?: string;
+  textPlacementH?: TextPlacementH;
+  textPlacementV?: TextPlacementV;
   /** http(s) URL; opens in new tab when set */
   linkUrl?: string;
 };

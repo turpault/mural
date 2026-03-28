@@ -217,37 +217,37 @@ h1, h2 { margin: 0; font-weight: 700; letter-spacing: -0.02em; }
   font-size: 13px;
 }
 
-.postitLink {
-  margin-top: 6px;
-  font-size: 11px;
-  font-weight: 600;
-  color: #2563eb;
-  text-decoration: underline;
-  word-break: break-all;
-  flex-shrink: 0;
-}
-
 .elImage {
   position: relative;
 }
 
-.elImageLink {
+.elItemLinkIcon {
   position: absolute;
-  bottom: 8px;
-  right: 8px;
+  bottom: 6px;
+  right: 6px;
   z-index: 2;
-  padding: 4px 10px;
-  border-radius: 6px;
-  font-size: 11px;
-  font-weight: 600;
-  color: #fff;
-  background: rgba(15, 20, 25, 0.85);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  color: #e8eef7;
+  background: rgba(15, 20, 25, 0.88);
   border: 1px solid var(--border);
   text-decoration: none;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
 }
 
-.elImageLink:hover {
+.elItemLinkIcon:hover {
   border-color: var(--accent);
+  color: #fff;
+}
+
+.elItemLinkIcon svg {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
 }
 
 .elImageBad {

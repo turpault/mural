@@ -80,10 +80,16 @@ export function validateElement(x: unknown): BoardElement | null {
       if (o.textColor !== undefined && typeof o.textColor !== "string") return null;
       if (o.textPlacementH !== undefined && !validTextPlacementH(o.textPlacementH)) return null;
       if (o.textPlacementV !== undefined && !validTextPlacementV(o.textPlacementV)) return null;
+      if (o.linkUrl !== undefined && typeof o.linkUrl !== "string") return null;
       return o as unknown as BoardElement;
     case "postit":
       if (typeof o.text !== "string" || typeof o.color !== "string") return null;
       if (o.linkUrl !== undefined && typeof o.linkUrl !== "string") return null;
+      if (o.fontSize !== undefined && !isNum(o.fontSize)) return null;
+      if (o.fontFamily !== undefined && typeof o.fontFamily !== "string") return null;
+      if (o.textColor !== undefined && typeof o.textColor !== "string") return null;
+      if (o.textPlacementH !== undefined && !validTextPlacementH(o.textPlacementH)) return null;
+      if (o.textPlacementV !== undefined && !validTextPlacementV(o.textPlacementV)) return null;
       return o as unknown as BoardElement;
     case "text":
       if (typeof o.content !== "string" || !isNum(o.fontSize) || typeof o.color !== "string")
