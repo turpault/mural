@@ -118,6 +118,15 @@ h1, h2 { margin: 0; font-weight: 700; letter-spacing: -0.02em; }
   position: relative;
 }
 
+.boardRootToolDockFloat .attributesBar {
+  max-width: min(780px, calc(100vw - 24px));
+}
+
+.boardRootToolDockFloat .boardStatus {
+  left: 14px;
+  max-width: min(560px, calc(100vw - 28px));
+}
+
 .toolDock {
   position: fixed;
   left: 0;
@@ -127,17 +136,107 @@ h1, h2 { margin: 0; font-weight: 700; letter-spacing: -0.02em; }
   z-index: 50;
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  padding: 12px 8px;
+  gap: 10px;
+  padding: 8px 8px 12px;
   border-right: 1px solid rgba(45, 58, 79, 0.55);
   background: rgba(26, 35, 50, 0.72);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   pointer-events: none;
+  box-sizing: border-box;
+}
+
+.toolDockFloating {
+  bottom: auto;
+  height: auto;
+  max-height: calc(100vh - 16px);
+  overflow-x: hidden;
+  overflow-y: auto;
+  border-right: 1px solid rgba(45, 58, 79, 0.65);
+  border-radius: 12px;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
 }
 
 .toolDock * {
   pointer-events: auto;
+}
+
+.toolDockHandle {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+  min-height: 22px;
+  padding: 2px 0 4px;
+  margin: 0 -2px 2px;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  border-radius: 6px;
+  color: rgba(139, 155, 180, 0.85);
+}
+
+.toolDockHandle:active {
+  cursor: grabbing;
+}
+
+.toolDockHandle:focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.toolDockGrip {
+  flex: 1;
+  display: block;
+  min-height: 12px;
+  position: relative;
+  opacity: 0.55;
+}
+
+.toolDockGrip::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 20px;
+  height: 2px;
+  border-radius: 1px;
+  background: currentColor;
+  box-shadow: 0 -4px 0 currentColor, 0 4px 0 currentColor;
+}
+
+.toolDockDockBtn {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  margin: 0;
+  border: none;
+  border-radius: 6px;
+  color: rgba(180, 195, 220, 0.75);
+  background: rgba(8, 12, 18, 0.35);
+  cursor: pointer;
+  transition: color 0.12s ease, background 0.12s ease;
+}
+
+.toolDockDockBtn:hover {
+  color: var(--text);
+  background: rgba(18, 24, 32, 0.65);
+}
+
+.toolDockDockBtn:focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.toolDockDockBtn svg {
+  width: 14px;
+  height: 14px;
 }
 
 .toolDockSection {
@@ -162,7 +261,7 @@ h1, h2 { margin: 0; font-weight: 700; letter-spacing: -0.02em; }
   gap: 6px;
 }
 
-.toolDockHistory {
+.toolDock:not(.toolDockFloating) .toolDockHistory {
   margin-top: auto;
 }
 
@@ -190,7 +289,7 @@ h1, h2 { margin: 0; font-weight: 700; letter-spacing: -0.02em; }
 .attributesBar {
   position: fixed;
   z-index: 45;
-  max-width: min(780px, calc(100vw - var(--tool-dock-width) - 24px));
+  max-width: min(780px, calc(100vw - 24px - var(--tool-dock-width)));
   padding: 8px 12px;
   border-radius: 10px;
   border: 1px solid rgba(45, 58, 79, 0.65);
@@ -467,7 +566,7 @@ h1, h2 { margin: 0; font-weight: 700; letter-spacing: -0.02em; }
 
 .viewport {
   position: absolute;
-  left: var(--tool-dock-width);
+  left: 0;
   right: 0;
   top: 0;
   bottom: 0;
@@ -475,6 +574,10 @@ h1, h2 { margin: 0; font-weight: 700; letter-spacing: -0.02em; }
   background: #0b0f14;
   cursor: default;
   z-index: 0;
+}
+
+.boardRoot:not(.boardRootToolDockFloat) .viewport {
+  left: var(--tool-dock-width);
 }
 .viewport.viewportCreationTool {
   cursor: crosshair;

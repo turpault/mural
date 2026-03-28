@@ -27,6 +27,12 @@ import {
 } from "../boardClipboard";
 import { useBoardWs } from "../useBoardWs";
 import { LanguageSwitcher, useI18n, type MessageKey } from "../i18n";
+import {
+  clampToolDockPosition,
+  loadToolDockPrefs,
+  saveToolDockPrefs,
+  type ToolDockPrefsV1,
+} from "../toolDockPrefs";
 
 type View = { x: number; y: number; scale: number };
 type Handle = "nw" | "n" | "ne" | "e" | "se" | "s" | "sw" | "w";
@@ -88,6 +94,23 @@ function IconRedo() {
     >
       <path d="M21 7v6h-6" />
       <path d="M3 17a9 9 0 0 1 9-9 9 9 0 0 1 6 2.3L21 13" />
+    </svg>
+  );
+}
+
+function IconDockLeft() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden={true}
+    >
+      <rect x="3" y="5" width="6" height="14" rx="1.5" />
+      <path d="M14 9h8M14 12h8M14 15h8" />
     </svg>
   );
 }
@@ -532,6 +555,108 @@ export function WhiteboardCanvas({
     h: number;
   } | null>(null);
   const textTimers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
+
+  const [toolDockPrefs, setToolDockPrefs] = useState<ToolDockPrefsV1>(() =>
+    loadToolDockPrefs(),
+  );
+  const toolDockRef = useRef<HTMLElement | null>(null);
+  const toolDockDragRef = useRef<{ ox: number; oy: number } | null>(null);
+
+  useEffect(() => {
+    saveToolDockPrefs(toolDockPrefs);
+  }, [toolDockPrefs]);
+
+  useLayoutEffect(() => {
+    if (!toolDockPrefs.floating) return;
+    const el = toolDockRef.current;
+    if (!el) return;
+    setToolDockPrefs((p) => {
+      const { x, y } = clampToolDockPosition(
+        p.x,
+        p.y,
+        el.offsetWidth,
+        el.offsetHeight,
+        window.innerWidth,
+        window.innerHeight,
+      );
+      return x === p.x && y === p.y ? p : { ...p, x, y };
+    });
+  }, [toolDockPrefs.floating]);
+
+  useEffect(() => {
+    if (!toolDockPrefs.floating) return;
+    const onResize = () => {
+      const el = toolDockRef.current;
+      if (!el) return;
+      setToolDockPrefs((p) => {
+        const { x, y } = clampToolDockPosition(
+          p.x,
+          p.y,
+          el.offsetWidth,
+          el.offsetHeight,
+          window.innerWidth,
+          window.innerHeight,
+        );
+        return x === p.x && y === p.y ? p : { ...p, x, y };
+      });
+    };
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, [toolDockPrefs.floating]);
+
+  const dockToolPanelLeft = useCallback(() => {
+    setToolDockPrefs((p) => ({ ...p, floating: false }));
+  }, []);
+
+  const onToolDockHandlePointerDown = useCallback(
+    (e: React.PointerEvent) => {
+      if (e.button !== 0) return;
+      const el = toolDockRef.current;
+      if (!el) return;
+      const rect = el.getBoundingClientRect();
+      setToolDockPrefs((prev) => {
+        const x = prev.floating ? prev.x : rect.left;
+        const y = prev.floating ? prev.y : rect.top;
+        toolDockDragRef.current = { ox: e.clientX - x, oy: e.clientY - y };
+        return { ...prev, v: 1, floating: true, x, y };
+      });
+      const target = e.currentTarget as HTMLElement;
+      const onMove = (ev: PointerEvent) => {
+        const drag = toolDockDragRef.current;
+        const node = toolDockRef.current;
+        if (!drag || !node) return;
+        const pos = clampToolDockPosition(
+          ev.clientX - drag.ox,
+          ev.clientY - drag.oy,
+          node.offsetWidth,
+          node.offsetHeight,
+          window.innerWidth,
+          window.innerHeight,
+        );
+        setToolDockPrefs((p) => ({ ...p, floating: true, x: pos.x, y: pos.y }));
+      };
+      const onUp = () => {
+        toolDockDragRef.current = null;
+        window.removeEventListener("pointermove", onMove);
+        window.removeEventListener("pointerup", onUp);
+        window.removeEventListener("pointercancel", onUp);
+        try {
+          target.releasePointerCapture(e.pointerId);
+        } catch {
+          /* ignore */
+        }
+      };
+      window.addEventListener("pointermove", onMove);
+      window.addEventListener("pointerup", onUp);
+      window.addEventListener("pointercancel", onUp);
+      try {
+        target.setPointerCapture(e.pointerId);
+      } catch {
+        /* ignore */
+      }
+    },
+    [],
+  );
 
   const sorted = useMemo(
     () => [...elements].sort((a, b) => a.z - b.z),
@@ -1539,9 +1664,48 @@ export function WhiteboardCanvas({
     setCreationBorderHoverId(null);
   };
 
+  const toolDockFloating = toolDockPrefs.floating;
+
   return (
-    <div className="boardRoot">
-      <aside className="toolDock" aria-label={t("dock.boardToolsAria")}>
+    <div
+      className={
+        "boardRoot" + (toolDockFloating ? " boardRootToolDockFloat" : "")
+      }
+    >
+      <aside
+        ref={toolDockRef}
+        className={"toolDock" + (toolDockFloating ? " toolDockFloating" : "")}
+        aria-label={t("dock.boardToolsAria")}
+        style={
+          toolDockFloating
+            ? {
+                left: toolDockPrefs.x,
+                top: toolDockPrefs.y,
+                right: "auto",
+                bottom: "auto",
+              }
+            : undefined
+        }
+      >
+        <div
+          className="toolDockHandle"
+          title={t("dock.dragHandleAria")}
+          onPointerDown={onToolDockHandlePointerDown}
+        >
+          <span className="toolDockGrip" aria-hidden={true} />
+          {toolDockFloating && (
+            <button
+              type="button"
+              className="toolDockDockBtn"
+              title={t("dock.dockTitle")}
+              aria-label={t("dock.dockTitle")}
+              onPointerDown={(ev) => ev.stopPropagation()}
+              onClick={dockToolPanelLeft}
+            >
+              <IconDockLeft />
+            </button>
+          )}
+        </div>
         <div className="toolDockSection">
           <div className="toolDockSectionHead">{t("dock.tools")}</div>
           <div className="toolDockSectionBody">

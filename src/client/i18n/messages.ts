@@ -32,6 +32,8 @@ export const EN_MESSAGES = {
   "dock.layer": "Layer",
   "dock.boardToolsAria": "Board tools",
   "dock.attrsAria": "Appearance and layer",
+  "dock.dragHandleAria": "Drag to move tools palette",
+  "dock.dockTitle": "Dock tools to the left edge",
 
   "tool.select": "Select",
   "tool.postit": "Post-it",
@@ -146,6 +148,8 @@ export const FR_MESSAGES: Record<MessageKey, string> = {
   "dock.layer": "Calque",
   "dock.boardToolsAria": "Outils du tableau",
   "dock.attrsAria": "Apparence et calque",
+  "dock.dragHandleAria": "Glisser pour déplacer la palette d’outils",
+  "dock.dockTitle": "Ancrer les outils à gauche",
 
   "tool.select": "Sélection",
   "tool.postit": "Post-it",
