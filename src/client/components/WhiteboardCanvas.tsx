@@ -3072,16 +3072,21 @@ export function WhiteboardCanvas({
                 </button>
                 <button
                   type="button"
-                  className="toolBtn toolDockToolBtn toolDockBoardBtn"
+                  className={
+                    "toolBtn toolDockToolBtn" +
+                    (duplicateBusy ? " toolDockToolBtnBusy" : "")
+                  }
                   title={t("backup.duplicateBoardTitle")}
                   aria-label={t("backup.duplicateBoardTitle")}
+                  aria-busy={duplicateBusy}
                   disabled={!connected || duplicateBusy}
                   onClick={() => void duplicateBoard()}
                 >
-                  <IconDuplicateBoard />
-                  <span className="toolDockBoardBtnLabel">
-                    {duplicateBusy ? t("backup.duplicating") : t("backup.duplicateBoard")}
-                  </span>
+                  {duplicateBusy ? (
+                    <IconPromoteBusySpinner />
+                  ) : (
+                    <IconDuplicateBoard />
+                  )}
                 </button>
               </div>
             </div>

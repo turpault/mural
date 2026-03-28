@@ -474,6 +474,10 @@ h1, h2 { margin: 0; font-weight: 700; letter-spacing: -0.02em; }
   flex-shrink: 0;
 }
 
+.toolDock .toolBtn.toolDockToolBtn.toolDockToolBtnBusy svg {
+  animation: backupPromoteSpin 0.7s linear infinite;
+}
+
 .toolDock .toolBtn.toolDockToolBtn.toolDockBoardBtn {
   aspect-ratio: unset;
   min-height: 0;
