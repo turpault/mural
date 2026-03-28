@@ -906,20 +906,25 @@ export function WhiteboardCanvas({
                     {label}
                   </button>
                 ))}
-                <button
-                  type="button"
-                  className={"toolBtn" + (rectRounded ? " active" : "")}
-                  onClick={() => setRectRounded((r) => !r)}
-                  title="Rounded corners for new rectangles (O)"
-                >
-                  Rounded
-                </button>
               </div>
             </div>
           </div>
           <div className="toolbarSection">
             <div className="toolbarSectionHead">Appearance</div>
             <div className="toolbarSectionBody">
+              <div className="toolGroup">
+                <label className="toolbarLabel">
+                  Rect corners
+                  <button
+                    type="button"
+                    className={"toolBtn" + (rectRounded ? " active" : "")}
+                    onClick={() => setRectRounded((r) => !r)}
+                    title="New rectangles use rounded corners (O)"
+                  >
+                    Rounded
+                  </button>
+                </label>
+              </div>
               <div className="toolGroup">
                 <label className="toolbarLabel">
                   Sticky color
