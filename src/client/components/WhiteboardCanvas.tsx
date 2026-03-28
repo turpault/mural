@@ -1676,6 +1676,34 @@ export function WhiteboardCanvas({
     });
   }, [sendOp]);
 
+  /** If any selected item is unlocked, lock all; otherwise unlock all. */
+  const toggleSelectionLock = useCallback(() => {
+    if (selectedIds.length === 0) return;
+    const anyUnlocked = selectedIds.some((id) => {
+      const node = elementsRef.current.find((e) => e.id === id);
+      return node && !node.locked;
+    });
+    const targetLocked = anyUnlocked;
+    for (const id of selectedIds) {
+      const node = elementsRef.current.find((e) => e.id === id);
+      if (!node || !!node.locked === targetLocked) continue;
+      sendOp({
+        kind: "update",
+        id,
+        patch: { locked: targetLocked } as Partial<BoardElement>,
+      });
+    }
+  }, [selectedIds, sendOp]);
+
+  const selectionAnyUnlocked = useMemo(
+    () =>
+      selectedIds.some((id) => {
+        const n = elements.find((e) => e.id === id);
+        return !!n && !n.locked;
+      }),
+    [selectedIds, elements],
+  );
+
   const bringForward = useCallback(() => {
     if (selectedIds.length === 0) return;
     if (
@@ -2932,6 +2960,25 @@ export function WhiteboardCanvas({
                       disabled={selectedIds.length === 0 || selectionHasLocked}
                     >
                       {t("layer.backward")}
+                    </button>
+                    <button
+                      type="button"
+                      className="toolBtn"
+                      title={
+                        selectionAnyUnlocked
+                          ? t("layer.lockSelectionTitle")
+                          : t("layer.unlockSelectionTitle")
+                      }
+                      aria-label={
+                        selectionAnyUnlocked
+                          ? t("layer.lockSelectionTitle")
+                          : t("layer.unlockSelectionTitle")
+                      }
+                      onClick={toggleSelectionLock}
+                    >
+                      {selectionAnyUnlocked
+                        ? t("layer.lockSelection")
+                        : t("layer.unlockSelection")}
                     </button>
                   </div>
                   <div

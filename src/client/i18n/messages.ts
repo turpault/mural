@@ -88,6 +88,10 @@ export const EN_MESSAGES = {
   "layer.backward": "Back",
   "layer.forwardTitle": "Bring forward — ⌘] / Ctrl+]",
   "layer.backwardTitle": "Send backward — ⌘[ / Ctrl+[",
+  "layer.lockSelection": "Lock",
+  "layer.lockSelectionTitle": "Lock all selected items",
+  "layer.unlockSelection": "Unlock",
+  "layer.unlockSelectionTitle": "Unlock all selected items",
 
   "layer.alignTop": "Align top",
   "layer.alignTopTitle": "Align tops of selected items to the topmost edge",
@@ -235,6 +239,10 @@ export const FR_MESSAGES: Record<MessageKey, string> = {
   "layer.backward": "Derrière",
   "layer.forwardTitle": "Mettre au premier plan — ⌘] / Ctrl+]",
   "layer.backwardTitle": "Mettre en arrière-plan — ⌘[ / Ctrl+[",
+  "layer.lockSelection": "Verrouiller",
+  "layer.lockSelectionTitle": "Verrouiller toute la sélection",
+  "layer.unlockSelection": "Déverrouiller",
+  "layer.unlockSelectionTitle": "Déverrouiller toute la sélection",
 
   "layer.alignTop": "Aligner haut",
   "layer.alignTopTitle":
