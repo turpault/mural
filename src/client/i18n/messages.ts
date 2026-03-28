@@ -35,6 +35,10 @@ export const EN_MESSAGES = {
   "dock.dragHandleAria": "Drag to move tools palette",
   "dock.dockTitle": "Dock tools to the left edge",
 
+  "snap.label": "Snap to grid",
+  "snap.hint":
+    "When on, moving and resizing snaps to the 24px board grid. Preference is saved in this browser.",
+
   "tool.select": "Select",
   "tool.postit": "Post-it",
   "tool.rect": "Rectangle",
@@ -154,6 +158,10 @@ export const FR_MESSAGES: Record<MessageKey, string> = {
   "dock.attrsAria": "Apparence et calque",
   "dock.dragHandleAria": "Glisser pour déplacer la palette d’outils",
   "dock.dockTitle": "Ancrer les outils à gauche",
+
+  "snap.label": "Aligner sur la grille",
+  "snap.hint":
+    "Activé : déplacement et redimensionnement alignés sur la grille 24px du tableau. Réglage enregistré dans ce navigateur.",
 
   "tool.select": "Sélection",
   "tool.postit": "Post-it",

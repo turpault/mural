@@ -196,6 +196,26 @@ function IconToolPen(): JSX.Element {
   );
 }
 
+function IconSnap(): JSX.Element {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden={true}
+    >
+      <path d="M4 8V6a2 2 0 0 1 2-2h2M4 16v2a2 2 0 0 0 2 2h2m8-16h2a2 2 0 0 1 2 2v2m0 8v2a2 2 0 0 1-2 2h-2" />
+      <circle cx="8" cy="8" r="1.25" fill="currentColor" stroke="none" />
+      <circle cx="16" cy="8" r="1.25" fill="currentColor" stroke="none" />
+      <circle cx="8" cy="16" r="1.25" fill="currentColor" stroke="none" />
+      <circle cx="16" cy="16" r="1.25" fill="currentColor" stroke="none" />
+    </svg>
+  );
+}
+
 function IconExternalLink() {
   return (
     <svg
@@ -380,6 +400,40 @@ function clientToWorld(
 
 /** Screen-space band converted to world; hover ≈ selection when using creation tools. */
 const CREATION_BORDER_PX = 12;
+
+/** Matches `.gridLayer` `background-size` in `styles.css` (world units). */
+const BOARD_GRID_STEP = 24;
+
+const SNAP_STORAGE_KEY = "planner-snap-enabled";
+
+function snapScalarToGrid(v: number, step: number = BOARD_GRID_STEP): number {
+  return Math.round(v / step) * step;
+}
+
+function snapResizeBoxToGrid(
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+): { x: number; y: number; w: number; h: number } {
+  const x2 = x + w;
+  const y2 = y + h;
+  let nx = snapScalarToGrid(x);
+  let ny = snapScalarToGrid(y);
+  let nx2 = snapScalarToGrid(x2);
+  let ny2 = snapScalarToGrid(y2);
+  let nw = nx2 - nx;
+  let nh = ny2 - ny;
+  if (nw < MIN_SIZE) {
+    nw = Math.max(MIN_SIZE, Math.round(w / BOARD_GRID_STEP) * BOARD_GRID_STEP);
+    nx2 = nx + nw;
+  }
+  if (nh < MIN_SIZE) {
+    nh = Math.max(MIN_SIZE, Math.round(h / BOARD_GRID_STEP) * BOARD_GRID_STEP);
+    ny2 = ny + nh;
+  }
+  return { x: nx, y: ny, w: nw, h: nh };
+}
 
 function isCreationTool(t: ToolKind): boolean {
   return t !== "select";
@@ -627,6 +681,27 @@ export function WhiteboardCanvas({
   }, []);
 
   const [tool, setTool] = useState<ToolKind>("select");
+  const [snapEnabled, setSnapEnabled] = useState(() => {
+    try {
+      return localStorage.getItem(SNAP_STORAGE_KEY) === "1";
+    } catch {
+      return false;
+    }
+  });
+  const snapEnabledRef = useRef(snapEnabled);
+  snapEnabledRef.current = snapEnabled;
+
+  const toggleSnapEnabled = useCallback(() => {
+    setSnapEnabled((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem(SNAP_STORAGE_KEY, next ? "1" : "0");
+      } catch {
+        /* ignore */
+      }
+      return next;
+    });
+  }, []);
   const [rectRounded, setRectRounded] = useState(true);
   const [postitColor, setPostitColor] = useState(POSTIT_COLOR_META[0]!.value);
   const [rectFillColor, setRectFillColor] = useState("#1e2a3f");
@@ -1531,8 +1606,17 @@ export function WhiteboardCanvas({
       if (m.kind === "move") {
         const npx = w.x - m.ox;
         const npy = w.y - m.oy;
-        const dx = npx - m.primaryStart.x;
-        const dy = npy - m.primaryStart.y;
+        let dx = npx - m.primaryStart.x;
+        let dy = npy - m.primaryStart.y;
+        if (snapEnabledRef.current) {
+          const pst = m.starts[m.primaryId];
+          if (pst) {
+            const tx = snapScalarToGrid(pst.x + dx);
+            const ty = snapScalarToGrid(pst.y + dy);
+            dx = tx - pst.x;
+            dy = ty - pst.y;
+          }
+        }
         const ids = Object.keys(m.starts);
         setDragBox({ ids, dx, dy });
         for (const [id, st] of Object.entries(m.starts)) {
@@ -1557,8 +1641,17 @@ export function WhiteboardCanvas({
               }
             : { x: 0, y: 0, w: 0, h: 0 };
         const g = applyResize(m.handle, base, dx, dy);
-        setResizePreview({ id: m.id, x: g.x, y: g.y, w: g.w, h: g.h });
-        scheduleResize(m.id, g.x, g.y, g.w, g.h);
+        const snapped = snapEnabledRef.current
+          ? snapResizeBoxToGrid(g.x, g.y, g.w, g.h)
+          : g;
+        setResizePreview({
+          id: m.id,
+          x: snapped.x,
+          y: snapped.y,
+          w: snapped.w,
+          h: snapped.h,
+        });
+        scheduleResize(m.id, snapped.x, snapped.y, snapped.w, snapped.h);
         return;
       }
       if (m.kind === "pen") {
@@ -1981,6 +2074,18 @@ export function WhiteboardCanvas({
                 <Icon />
               </button>
             ))}
+            <button
+              type="button"
+              className={
+                "toolBtn toolDockToolBtn" + (snapEnabled ? " active" : "")
+              }
+              title={t("snap.hint")}
+              aria-label={t("snap.label")}
+              aria-pressed={snapEnabled}
+              onClick={toggleSnapEnabled}
+            >
+              <IconSnap />
+            </button>
           </div>
         </div>
         <div className="toolDockSection toolDockLang">
