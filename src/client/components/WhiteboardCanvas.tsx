@@ -590,6 +590,9 @@ function clampScale(s: number) {
   return Math.min(3.2, Math.max(0.12, s));
 }
 
+/** Per wheel/pinch zoom step (Ctrl+wheel / trackpad pinch). Lower = slower zoom. */
+const WHEEL_ZOOM_STEP = 1.04;
+
 function maxZOf(elements: BoardElement[]) {
   return elements.reduce((m, e) => Math.max(m, e.z), 0);
 }
@@ -2107,7 +2110,7 @@ export function WhiteboardCanvas({
         const wx = (mx - v.x) / v.scale;
         const wy = (my - v.y) / v.scale;
         const delta = dy;
-        const factor = delta < 0 ? 1.08 : 1 / 1.08;
+        const factor = delta < 0 ? WHEEL_ZOOM_STEP : 1 / WHEEL_ZOOM_STEP;
         const ns = clampScale(v.scale * factor);
         setView({ x: mx - wx * ns, y: my - wy * ns, scale: ns });
         return;
