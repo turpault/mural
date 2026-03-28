@@ -2,6 +2,11 @@
 
 export type ToolKind = "select" | "postit" | "rect" | "text" | "pen";
 
+/** Horizontal text position inside the element box */
+export type TextPlacementH = "left" | "center" | "right";
+/** Vertical text position inside the element box */
+export type TextPlacementV = "top" | "middle" | "bottom";
+
 export type BoardElement =
   | RectElement
   | PostItElement
@@ -29,6 +34,8 @@ export type RectElement = {
   fontFamily?: string;
   /** Label color (distinct from rect `fill` / `stroke`) */
   textColor?: string;
+  textPlacementH?: TextPlacementH;
+  textPlacementV?: TextPlacementV;
 };
 
 export type PostItElement = {
@@ -60,6 +67,8 @@ export type TextElement = {
   color: string;
   /** CSS font stack; omit on legacy persisted boards */
   fontFamily?: string;
+  textPlacementH?: TextPlacementH;
+  textPlacementV?: TextPlacementV;
 };
 
 export type PenElement = {

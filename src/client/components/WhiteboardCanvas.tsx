@@ -1,6 +1,12 @@
 import type { CSSProperties } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { BoardElement, PenElement, ToolKind } from "../../shared/protocol";
+import type {
+  BoardElement,
+  PenElement,
+  TextPlacementH,
+  TextPlacementV,
+  ToolKind,
+} from "../../shared/protocol";
 import {
   BOARD_CLIPBOARD_MIME,
   cloneElementsForPaste,
@@ -106,6 +112,26 @@ const TEXT_COLOR_OPTIONS: { value: string; label: string }[] = [
   { value: "#fef08a", label: "Yellow" },
   { value: "#e9d5ff", label: "Lilac" },
 ];
+
+const TEXT_PLACEMENT_H_OPTIONS: { value: TextPlacementH; label: string }[] = [
+  { value: "left", label: "Left" },
+  { value: "center", label: "Center" },
+  { value: "right", label: "Right" },
+];
+
+const TEXT_PLACEMENT_V_OPTIONS: { value: TextPlacementV; label: string }[] = [
+  { value: "top", label: "Top" },
+  { value: "middle", label: "Middle" },
+  { value: "bottom", label: "Bottom" },
+];
+
+function flexJustifyForPlacementV(v: TextPlacementV): CSSProperties["justifyContent"] {
+  return v === "top" ? "flex-start" : v === "bottom" ? "flex-end" : "center";
+}
+
+function flexAlignForPlacementV(v: TextPlacementV): CSSProperties["alignItems"] {
+  return v === "top" ? "flex-start" : v === "bottom" ? "flex-end" : "center";
+}
 
 function clampScale(s: number) {
   return Math.min(3.2, Math.max(0.12, s));
@@ -292,6 +318,8 @@ export function WhiteboardCanvas({
   const [textFont, setTextFont] = useState(DEFAULT_TEXT_FONT);
   const [textSize, setTextSize] = useState(20);
   const [textColor, setTextColor] = useState("#e8eef7");
+  const [textPlacementH, setTextPlacementH] = useState<TextPlacementH>("left");
+  const [textPlacementV, setTextPlacementV] = useState<TextPlacementV>("middle");
   const [linkDraft, setLinkDraft] = useState("");
   const [view, setView] = useState<View>({ x: 80, y: 60, scale: 1 });
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
@@ -355,6 +383,14 @@ export function WhiteboardCanvas({
     return false;
   }, [selectedIds, elements]);
 
+  const selectionHasTextOrRect = useMemo(
+    () =>
+      elements.some(
+        (e) => selectedIds.includes(e.id) && (e.type === "text" || e.type === "rect"),
+      ),
+    [elements, selectedIds],
+  );
+
   useEffect(() => {
     if (tool === "select") {
       creationBorderHoverRef.current = null;
@@ -394,6 +430,8 @@ export function WhiteboardCanvas({
         setTextFont(el.fontFamily ?? DEFAULT_TEXT_FONT);
         setTextSize(el.fontSize);
         setTextColor(el.color);
+        setTextPlacementH(el.textPlacementH ?? "left");
+        setTextPlacementV(el.textPlacementV ?? "middle");
         syncedText = true;
         break;
       }
@@ -405,6 +443,8 @@ export function WhiteboardCanvas({
           setTextFont(el.fontFamily ?? DEFAULT_TEXT_FONT);
           setTextSize(el.fontSize ?? 20);
           setTextColor(el.textColor ?? "#e8eef7");
+          setTextPlacementH(el.textPlacementH ?? "left");
+          setTextPlacementV(el.textPlacementV ?? "top");
           break;
         }
       }
@@ -991,6 +1031,8 @@ export function WhiteboardCanvas({
           fontSize: textSize,
           fontFamily: textFont,
           textColor: textColor,
+          textPlacementH,
+          textPlacementV,
         },
       });
       setSelectedIds([id]);
@@ -1029,6 +1071,8 @@ export function WhiteboardCanvas({
           fontSize: textSize,
           color: textColor,
           fontFamily: textFont,
+          textPlacementH,
+          textPlacementV,
         },
       });
       setSelectedIds([id]);
@@ -1376,6 +1420,72 @@ export function WhiteboardCanvas({
                   }}
                 />
               </div>
+              {selectionHasTextOrRect && (
+                <div className="toolGroup">
+                  <label className="toolbarLabel">
+                    Horizontal
+                    <select
+                      className="toolbarSelect toolbarSelectNarrow"
+                      value={textPlacementH}
+                      onPointerDown={(e) => e.stopPropagation()}
+                      onChange={(e) => {
+                        const v = e.target.value as TextPlacementH;
+                        setTextPlacementH(v);
+                        for (const id of selectedIds) {
+                          const node = elementsRef.current.find((x) => x.id === id);
+                          if (
+                            (node?.type === "text" || node?.type === "rect") &&
+                            !node.locked
+                          ) {
+                            sendOp({
+                              kind: "update",
+                              id,
+                              patch: { textPlacementH: v } as Partial<BoardElement>,
+                            });
+                          }
+                        }
+                      }}
+                    >
+                      {TEXT_PLACEMENT_H_OPTIONS.map((o) => (
+                        <option key={o.value} value={o.value}>
+                          {o.label}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="toolbarLabel">
+                    Vertical
+                    <select
+                      className="toolbarSelect toolbarSelectNarrow"
+                      value={textPlacementV}
+                      onPointerDown={(e) => e.stopPropagation()}
+                      onChange={(e) => {
+                        const v = e.target.value as TextPlacementV;
+                        setTextPlacementV(v);
+                        for (const id of selectedIds) {
+                          const node = elementsRef.current.find((x) => x.id === id);
+                          if (
+                            (node?.type === "text" || node?.type === "rect") &&
+                            !node.locked
+                          ) {
+                            sendOp({
+                              kind: "update",
+                              id,
+                              patch: { textPlacementV: v } as Partial<BoardElement>,
+                            });
+                          }
+                        }
+                      }}
+                    >
+                      {TEXT_PLACEMENT_V_OPTIONS.map((o) => (
+                        <option key={o.value} value={o.value}>
+                          {o.label}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+              )}
               {elements.some(
                 (e) =>
                   selectedIds.includes(e.id) &&
@@ -1640,6 +1750,9 @@ function BoardItem({
     const fontFamily = el.fontFamily ?? DEFAULT_TEXT_FONT;
     const fontSize = el.fontSize ?? 20;
     const tc = el.textColor ?? "#e8eef7";
+    const ph = el.textPlacementH ?? "left";
+    const pv = el.textPlacementV ?? "top";
+    const fillHeight = pv === "top";
     return (
       <div
         className={elClass("el")}
@@ -1651,6 +1764,8 @@ function BoardItem({
           overflow: "hidden",
           display: "flex",
           flexDirection: "column",
+          justifyContent: flexJustifyForPlacementV(pv),
+          alignItems: "stretch",
           padding: 8,
           cursor: bodyCursor,
           boxSizing: "border-box",
@@ -1667,8 +1782,9 @@ function BoardItem({
           }}
           style={{
             width: "100%",
-            flex: 1,
+            flex: fillHeight ? 1 : "0 1 auto",
             minHeight: 0,
+            maxHeight: fillHeight ? undefined : "100%",
             resize: "none",
             border: "none",
             background: "transparent",
@@ -1678,6 +1794,7 @@ function BoardItem({
             lineHeight: 1.35,
             outline: "none",
             cursor: "inherit",
+            textAlign: ph,
           }}
           onPointerDown={(e) => {
             if (!locked && tool !== "select") e.stopPropagation();
@@ -1790,6 +1907,8 @@ function BoardItem({
 
   if (el.type === "text") {
     const fontFamily = el.fontFamily ?? DEFAULT_TEXT_FONT;
+    const ph = el.textPlacementH ?? "left";
+    const pv = el.textPlacementV ?? "middle";
     return (
       <div
         className={elClass("el")}
@@ -1799,7 +1918,8 @@ function BoardItem({
           fontSize: el.fontSize,
           fontFamily,
           display: "flex",
-          alignItems: "center",
+          flexDirection: "row",
+          alignItems: flexAlignForPlacementV(pv),
           cursor: bodyCursor,
         }}
         onPointerDown={onBodyDown}
@@ -1821,6 +1941,7 @@ function BoardItem({
             fontFamily: "inherit",
             outline: "none",
             cursor: "inherit",
+            textAlign: ph,
           }}
           onPointerDown={(e) => {
             if (!locked && tool !== "select") e.stopPropagation();

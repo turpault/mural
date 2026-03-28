@@ -47,6 +47,17 @@ function isNum(x: unknown): x is number {
   return typeof x === "number" && Number.isFinite(x);
 }
 
+const TEXT_PLACEMENT_H = new Set(["left", "center", "right"]);
+const TEXT_PLACEMENT_V = new Set(["top", "middle", "bottom"]);
+
+function validTextPlacementH(x: unknown): boolean {
+  return typeof x === "string" && TEXT_PLACEMENT_H.has(x);
+}
+
+function validTextPlacementV(x: unknown): boolean {
+  return typeof x === "string" && TEXT_PLACEMENT_V.has(x);
+}
+
 export function validateElement(x: unknown): BoardElement | null {
   if (!x || typeof x !== "object") return null;
   const o = x as Record<string, unknown>;
@@ -67,6 +78,8 @@ export function validateElement(x: unknown): BoardElement | null {
       if (o.fontSize !== undefined && !isNum(o.fontSize)) return null;
       if (o.fontFamily !== undefined && typeof o.fontFamily !== "string") return null;
       if (o.textColor !== undefined && typeof o.textColor !== "string") return null;
+      if (o.textPlacementH !== undefined && !validTextPlacementH(o.textPlacementH)) return null;
+      if (o.textPlacementV !== undefined && !validTextPlacementV(o.textPlacementV)) return null;
       return o as unknown as BoardElement;
     case "postit":
       if (typeof o.text !== "string" || typeof o.color !== "string") return null;
@@ -76,6 +89,8 @@ export function validateElement(x: unknown): BoardElement | null {
       if (typeof o.content !== "string" || !isNum(o.fontSize) || typeof o.color !== "string")
         return null;
       if (o.fontFamily !== undefined && typeof o.fontFamily !== "string") return null;
+      if (o.textPlacementH !== undefined && !validTextPlacementH(o.textPlacementH)) return null;
+      if (o.textPlacementV !== undefined && !validTextPlacementV(o.textPlacementV)) return null;
       return o as unknown as BoardElement;
     case "pen":
       if (typeof o.stroke !== "string" || !isNum(o.strokeWidth) || !Array.isArray(o.points))
