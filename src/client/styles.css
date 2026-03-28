@@ -89,6 +89,15 @@ h1, h2 { margin: 0; font-weight: 700; letter-spacing: -0.02em; }
 }
 .badge.on { color: #86efac; border-color: rgba(134, 239, 172, 0.35); }
 
+.badge.badgeRev {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  min-width: 6.5rem;
+  box-sizing: border-box;
+  font-variant-numeric: tabular-nums;
+}
+
 .toolGroup { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
 
 .toolBtn {

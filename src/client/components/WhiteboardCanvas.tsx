@@ -520,7 +520,7 @@ export function WhiteboardCanvas({
           board {boardId.length > 14 ? `${boardId.slice(0, 12)}…` : boardId}
         </span>
         <span className="badge">{displayName}</span>
-        <span className="badge">rev {revision}</span>
+        <span className="badge badgeRev">rev {revision}</span>
         <div className="toolGroup">
           {(
             [
