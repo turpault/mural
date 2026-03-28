@@ -3175,7 +3175,7 @@ export function WhiteboardCanvas({
                     </button>
                     <button
                       type="button"
-                      className="toolBtn"
+                      className="toolBtn toolBtnIcon"
                       title={
                         selectionAnyUnlocked
                           ? t("layer.lockSelectionTitle")
@@ -3183,14 +3183,16 @@ export function WhiteboardCanvas({
                       }
                       aria-label={
                         selectionAnyUnlocked
-                          ? t("layer.lockSelectionTitle")
-                          : t("layer.unlockSelectionTitle")
+                          ? t("layer.lockSelection")
+                          : t("layer.unlockSelection")
                       }
                       onClick={toggleSelectionLock}
                     >
-                      {selectionAnyUnlocked
-                        ? t("layer.lockSelection")
-                        : t("layer.unlockSelection")}
+                      {selectionAnyUnlocked ? (
+                        <IconLockClosed />
+                      ) : (
+                        <IconLockOpen />
+                      )}
                     </button>
                   </div>
                   <div
