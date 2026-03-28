@@ -23,6 +23,12 @@ export type RectElement = {
   stroke: string;
   strokeWidth: number;
   borderRadius: number;
+  /** Inner text (multi-line); omit on legacy boards */
+  content?: string;
+  fontSize?: number;
+  fontFamily?: string;
+  /** Label color (distinct from rect `fill` / `stroke`) */
+  textColor?: string;
 };
 
 export type PostItElement = {

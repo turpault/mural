@@ -387,13 +387,26 @@ export function WhiteboardCanvas({
   }, [elements]);
 
   useEffect(() => {
+    let syncedText = false;
     for (const id of selectedIds) {
       const el = elementsRef.current.find((e) => e.id === id);
       if (el?.type === "text") {
         setTextFont(el.fontFamily ?? DEFAULT_TEXT_FONT);
         setTextSize(el.fontSize);
         setTextColor(el.color);
+        syncedText = true;
         break;
+      }
+    }
+    if (!syncedText) {
+      for (const id of selectedIds) {
+        const el = elementsRef.current.find((e) => e.id === id);
+        if (el?.type === "rect") {
+          setTextFont(el.fontFamily ?? DEFAULT_TEXT_FONT);
+          setTextSize(el.fontSize ?? 20);
+          setTextColor(el.textColor ?? "#e8eef7");
+          break;
+        }
       }
     }
     for (const id of selectedIds) {
@@ -959,10 +972,11 @@ export function WhiteboardCanvas({
     }
     const z = maxZOf(elementsRef.current) + 1;
     if (tool === "rect") {
+      const id = crypto.randomUUID();
       sendOp({
         kind: "add",
         element: {
-          id: crypto.randomUUID(),
+          id,
           type: "rect",
           x: w.x - 100,
           y: w.y - 60,
@@ -973,8 +987,13 @@ export function WhiteboardCanvas({
           stroke: "#5b8cff",
           strokeWidth: 2,
           borderRadius: rectRounded ? 14 : 0,
+          content: "",
+          fontSize: textSize,
+          fontFamily: textFont,
+          textColor: textColor,
         },
       });
+      setSelectedIds([id]);
       return;
     }
     if (tool === "postit") {
@@ -1050,7 +1069,8 @@ export function WhiteboardCanvas({
       const t = e.target as HTMLElement;
       const hitInnerEditor =
         (el.type === "text" && t.tagName === "INPUT") ||
-        (el.type === "postit" && t.tagName === "TEXTAREA");
+        (el.type === "postit" && t.tagName === "TEXTAREA") ||
+        (el.type === "rect" && t.tagName === "TEXTAREA");
       if (hitInnerEditor) return;
 
       startMoveGestureFromPointer(e, el, nextSel);
@@ -1236,7 +1256,10 @@ export function WhiteboardCanvas({
                       setTextFont(v);
                       for (const id of selectedIds) {
                         const node = elementsRef.current.find((x) => x.id === id);
-                        if (node?.type === "text" && !node.locked) {
+                        if (
+                          (node?.type === "text" || node?.type === "rect") &&
+                          !node.locked
+                        ) {
                           sendOp({
                             kind: "update",
                             id,
@@ -1267,7 +1290,10 @@ export function WhiteboardCanvas({
                       setTextSize(n);
                       for (const id of selectedIds) {
                         const node = elementsRef.current.find((x) => x.id === id);
-                        if (node?.type === "text" && !node.locked) {
+                        if (
+                          (node?.type === "text" || node?.type === "rect") &&
+                          !node.locked
+                        ) {
                           sendOp({
                             kind: "update",
                             id,
@@ -1301,6 +1327,12 @@ export function WhiteboardCanvas({
                             id,
                             patch: { color: v } as Partial<BoardElement>,
                           });
+                        } else if (node?.type === "rect" && !node.locked) {
+                          sendOp({
+                            kind: "update",
+                            id,
+                            patch: { textColor: v } as Partial<BoardElement>,
+                          });
                         }
                       }
                     }}
@@ -1332,6 +1364,12 @@ export function WhiteboardCanvas({
                           kind: "update",
                           id,
                           patch: { color: v } as Partial<BoardElement>,
+                        });
+                      } else if (node?.type === "rect" && !node.locked) {
+                        sendOp({
+                          kind: "update",
+                          id,
+                          patch: { textColor: v } as Partial<BoardElement>,
                         });
                       }
                     }
@@ -1563,6 +1601,9 @@ function BoardItem({
     el.type === "postit" ? el.text : "",
   );
   const [label, setLabel] = useState(() => (el.type === "text" ? el.content : ""));
+  const [rectContent, setRectContent] = useState(() =>
+    el.type === "rect" ? (el.content ?? "") : "",
+  );
 
   useEffect(() => {
     if (el.type === "postit") setPostitText(el.text);
@@ -1571,6 +1612,10 @@ function BoardItem({
   useEffect(() => {
     if (el.type === "text") setLabel(el.content);
   }, [el.type === "text" ? el.content : null, el.id]);
+
+  useEffect(() => {
+    if (el.type === "rect") setRectContent(el.content ?? "");
+  }, [el.type === "rect" ? el.content : null, el.id]);
 
   const locked = !!el.locked;
   const bodyCursor = locked
@@ -1592,6 +1637,9 @@ function BoardItem({
   } as const;
 
   if (el.type === "rect") {
+    const fontFamily = el.fontFamily ?? DEFAULT_TEXT_FONT;
+    const fontSize = el.fontSize ?? 20;
+    const tc = el.textColor ?? "#e8eef7";
     return (
       <div
         className={elClass("el")}
@@ -1600,10 +1648,42 @@ function BoardItem({
           background: el.fill,
           border: `${el.strokeWidth}px solid ${el.stroke}`,
           borderRadius: el.borderRadius,
+          overflow: "hidden",
+          display: "flex",
+          flexDirection: "column",
+          padding: 8,
           cursor: bodyCursor,
+          boxSizing: "border-box",
         }}
         onPointerDown={onBodyDown}
-      />
+      >
+        <textarea
+          value={rectContent}
+          readOnly={locked}
+          onChange={(e) => {
+            const v = e.target.value;
+            setRectContent(v);
+            queueTextPatch(el.id, { content: v } as Partial<BoardElement>);
+          }}
+          style={{
+            width: "100%",
+            flex: 1,
+            minHeight: 0,
+            resize: "none",
+            border: "none",
+            background: "transparent",
+            color: tc,
+            fontSize,
+            fontFamily,
+            lineHeight: 1.35,
+            outline: "none",
+            cursor: "inherit",
+          }}
+          onPointerDown={(e) => {
+            if (!locked && tool !== "select") e.stopPropagation();
+          }}
+        />
+      </div>
     );
   }
 
