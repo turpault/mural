@@ -684,6 +684,18 @@ h1, h2 { margin: 0; font-weight: 700; letter-spacing: -0.02em; }
 .el.selected.locked { outline: 2px dashed var(--accent); outline-offset: 2px; }
 svg.el.locked { outline-offset: 0; }
 
+/* Text fields: no native selection while moving/resizing; select only when focused (editing). */
+.el input,
+.el textarea {
+  user-select: none;
+  -webkit-user-select: none;
+}
+.el input:focus,
+.el textarea:focus {
+  user-select: text;
+  -webkit-user-select: text;
+}
+
 .handle {
   position: absolute;
   width: 10px;
