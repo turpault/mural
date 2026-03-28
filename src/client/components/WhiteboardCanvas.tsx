@@ -456,7 +456,7 @@ export function WhiteboardCanvas({
         break;
       }
     }
-  }, [selectedIds]);
+  }, [selectedIds, elements]);
 
   useEffect(() => {
     for (const id of selectedIds) {

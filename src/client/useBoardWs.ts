@@ -72,7 +72,8 @@ export function useBoardWs(boardId: string, displayName: string) {
     (op: ClientOpMessage["op"]) => {
       const ws = wsRef.current;
       if (!ws || ws.readyState !== WebSocket.OPEN) return;
-      const inv = inverseOpForState(op, elementsRef.current);
+      const before = elementsRef.current;
+      const inv = inverseOpForState(op, before);
       if (inv) {
         undoStackRef.current = pushUndoEntry(undoStackRef.current, {
           forward: op,
@@ -82,6 +83,7 @@ export function useBoardWs(boardId: string, displayName: string) {
         setUndoLen(undoStackRef.current.length);
         setRedoLen(0);
       }
+      setElements((prev) => applyPatchToElements(prev, op));
       ws.send(JSON.stringify({ t: "op", name: displayName, op } satisfies ClientOpMessage));
     },
     [displayName],
@@ -97,6 +99,7 @@ export function useBoardWs(boardId: string, displayName: string) {
     redoStackRef.current = pushUndoEntry(redoStackRef.current, entry);
     setUndoLen(undoStackRef.current.length);
     setRedoLen(redoStackRef.current.length);
+    setElements((prev) => applyPatchToElements(prev, entry.inverse));
     ws.send(
       JSON.stringify({ t: "op", name: displayName, op: entry.inverse } satisfies ClientOpMessage),
     );
@@ -112,6 +115,7 @@ export function useBoardWs(boardId: string, displayName: string) {
     undoStackRef.current = pushUndoEntry(undoStackRef.current, entry);
     setUndoLen(undoStackRef.current.length);
     setRedoLen(redoStackRef.current.length);
+    setElements((prev) => applyPatchToElements(prev, entry.forward));
     ws.send(
       JSON.stringify({ t: "op", name: displayName, op: entry.forward } satisfies ClientOpMessage),
     );
