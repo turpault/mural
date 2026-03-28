@@ -1,5 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { BoardElement, ClientOpMessage, ServerMessage } from "../shared/protocol";
+import type {
+  BoardElement,
+  BoardSnapshot,
+  ClientOpMessage,
+  ServerMessage,
+} from "../shared/protocol";
 import { applyPatchToElements } from "./boardUtils";
 import {
   inverseOpForState,
@@ -18,11 +23,27 @@ function getSessionId() {
   return s;
 }
 
-export function useBoardWs(boardId: string, displayName: string) {
+export type UseBoardWsOptions = {
+  /** When set, no WebSocket; static snapshot for read-only viewing. */
+  readOnlySnapshot?: BoardSnapshot | null;
+};
+
+export function useBoardWs(
+  boardId: string,
+  displayName: string,
+  options?: UseBoardWsOptions,
+) {
+  const readOnly = !!options?.readOnlySnapshot;
   const sessionId = useMemo(() => getSessionId(), []);
-  const [connected, setConnected] = useState(false);
-  const [revision, setRevision] = useState(0);
-  const [elements, setElements] = useState<BoardElement[]>([]);
+  const [connected, setConnected] = useState(() =>
+    readOnly ? !!options?.readOnlySnapshot : false,
+  );
+  const [revision, setRevision] = useState(() =>
+    readOnly ? (options?.readOnlySnapshot?.revision ?? 0) : 0,
+  );
+  const [elements, setElements] = useState<BoardElement[]>(() =>
+    readOnly ? (options?.readOnlySnapshot?.elements ?? []) : [],
+  );
   const [cursors, setCursors] = useState<
     { name: string; sessionId: string; boardX: number; boardY: number }[]
   >([]);
@@ -43,6 +64,20 @@ export function useBoardWs(boardId: string, displayName: string) {
   }, []);
 
   useEffect(() => {
+    if (!readOnly) return;
+    const snap = options?.readOnlySnapshot;
+    if (snap) {
+      clearHistory();
+      setRevision(snap.revision);
+      setElements(snap.elements);
+      setConnected(true);
+    } else {
+      setConnected(false);
+    }
+  }, [readOnly, options?.readOnlySnapshot, clearHistory]);
+
+  useEffect(() => {
+    if (readOnly) return;
     const proto = location.protocol === "https:" ? "wss:" : "ws:";
     const url = `${proto}//${location.host}/ws?boardId=${encodeURIComponent(boardId)}`;
     const ws = new WebSocket(url);
@@ -66,10 +101,11 @@ export function useBoardWs(boardId: string, displayName: string) {
       ws.close();
       wsRef.current = null;
     };
-  }, [boardId, sessionId, clearHistory]);
+  }, [boardId, sessionId, clearHistory, readOnly]);
 
   const sendOp = useCallback(
     (op: ClientOpMessage["op"]) => {
+      if (readOnly) return;
       const ws = wsRef.current;
       if (!ws || ws.readyState !== WebSocket.OPEN) return;
       const before = elementsRef.current;
@@ -86,10 +122,11 @@ export function useBoardWs(boardId: string, displayName: string) {
       setElements((prev) => applyPatchToElements(prev, op));
       ws.send(JSON.stringify({ t: "op", name: displayName, op } satisfies ClientOpMessage));
     },
-    [displayName],
+    [displayName, readOnly],
   );
 
   const undo = useCallback(() => {
+    if (readOnly) return;
     const ws = wsRef.current;
     if (!ws || ws.readyState !== WebSocket.OPEN) return;
     const stack = undoStackRef.current;
@@ -103,9 +140,10 @@ export function useBoardWs(boardId: string, displayName: string) {
     ws.send(
       JSON.stringify({ t: "op", name: displayName, op: entry.inverse } satisfies ClientOpMessage),
     );
-  }, [displayName]);
+  }, [displayName, readOnly]);
 
   const redo = useCallback(() => {
+    if (readOnly) return;
     const ws = wsRef.current;
     if (!ws || ws.readyState !== WebSocket.OPEN) return;
     const stack = redoStackRef.current;
@@ -119,10 +157,11 @@ export function useBoardWs(boardId: string, displayName: string) {
     ws.send(
       JSON.stringify({ t: "op", name: displayName, op: entry.forward } satisfies ClientOpMessage),
     );
-  }, [displayName]);
+  }, [displayName, readOnly]);
 
   const sendCursor = useCallback(
     (boardX: number, boardY: number) => {
+      if (readOnly) return;
       const ws = wsRef.current;
       if (!ws || ws.readyState !== WebSocket.OPEN) return;
       ws.send(
@@ -135,14 +174,14 @@ export function useBoardWs(boardId: string, displayName: string) {
         }),
       );
     },
-    [displayName, sessionId],
+    [displayName, sessionId, readOnly],
   );
 
   return {
     connected,
     revision,
     elements,
-    cursors,
+    cursors: readOnly ? [] : cursors,
     sendOp,
     sendCursor,
     undo,

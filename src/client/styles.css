@@ -130,6 +130,142 @@ h1, h2 { margin: 0; font-weight: 700; letter-spacing: -0.02em; }
   position: relative;
 }
 
+.boardRootReadOnlyBackup {
+  padding-top: 52px;
+}
+
+.backupReadOnlyBar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 55;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  min-height: 48px;
+  padding: 8px 14px 8px calc(12px + var(--tool-dock-width));
+  box-sizing: border-box;
+  background: rgba(18, 26, 38, 0.94);
+  border-bottom: 1px solid rgba(91, 140, 255, 0.35);
+  pointer-events: auto;
+}
+
+.backupReadOnlyBarMsg {
+  font-size: 13px;
+  line-height: 1.35;
+  color: var(--text, #e8eef7);
+  max-width: min(560px, 100%);
+}
+
+.backupReadOnlyBarActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.backupPromoteBtn {
+  font-size: 12px;
+  padding: 6px 12px;
+}
+
+.backupBackLink {
+  font-size: 12px;
+  padding: 6px 12px;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.backupModalBackdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  padding-left: calc(20px + var(--tool-dock-width));
+  background: rgba(8, 12, 20, 0.55);
+  pointer-events: auto;
+}
+
+.backupModal {
+  width: min(420px, 100%);
+  max-height: min(72vh, 520px);
+  overflow: auto;
+  padding: 16px 18px 18px;
+  border-radius: 12px;
+  border: 1px solid rgba(45, 58, 79, 0.75);
+  background: rgba(26, 35, 50, 0.98);
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.45);
+}
+
+.backupModalHead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.backupModalTitle {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.backupModalClose {
+  flex-shrink: 0;
+  padding: 2px 10px;
+  font-size: 20px;
+  line-height: 1;
+}
+
+.backupModalError {
+  margin: 0;
+  color: #f87171;
+  font-size: 13px;
+}
+
+.backupModalList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.backupModalList li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px 12px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: rgba(45, 58, 79, 0.35);
+}
+
+.backupModalLink {
+  font-weight: 600;
+  font-size: 13px;
+  color: var(--accent, #5b8cff);
+  text-decoration: none;
+}
+
+.backupModalLink:hover {
+  text-decoration: underline;
+}
+
+.backupModalDate {
+  font-size: 11px;
+}
+
 .boardRootToolDockFloat .attributesBar {
   max-width: min(780px, calc(100vw - 24px));
 }

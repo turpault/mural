@@ -9,6 +9,7 @@ import {
 } from "react";
 import type {
   BoardElement,
+  BoardSnapshot,
   PenElement,
   TextPlacementH,
   TextPlacementV,
@@ -1009,10 +1010,13 @@ type Mode =
 export function WhiteboardCanvas({
   boardId,
   displayName,
+  readOnlyBackup,
 }: {
   boardId: string;
   displayName: string;
+  readOnlyBackup?: { checkpointRevision: number; snapshot: BoardSnapshot };
 }) {
+  const readOnly = !!readOnlyBackup;
   const {
     connected,
     revision,
@@ -1024,8 +1028,69 @@ export function WhiteboardCanvas({
     redo,
     canUndo,
     canRedo,
-  } = useBoardWs(boardId, displayName);
+  } = useBoardWs(
+    boardId,
+    displayName,
+    readOnlyBackup
+      ? { readOnlySnapshot: readOnlyBackup.snapshot }
+      : undefined,
+  );
   const { t } = useI18n();
+
+  const [backupPickerOpen, setBackupPickerOpen] = useState(false);
+  const [backupEntries, setBackupEntries] = useState<
+    { revision: number; savedAt: string }[]
+  >([]);
+  const [backupListState, setBackupListState] = useState<
+    "idle" | "loading" | "error"
+  >("idle");
+  const [promoteBusy, setPromoteBusy] = useState(false);
+
+  useEffect(() => {
+    if (!backupPickerOpen || readOnly) return;
+    setBackupListState("loading");
+    let cancelled = false;
+    void fetch(`/api/boards/${encodeURIComponent(boardId)}/backups`)
+      .then(async (r) => {
+        if (!r.ok) throw new Error(String(r.status));
+        return r.json() as Promise<{ backups: { revision: number; savedAt: string }[] }>;
+      })
+      .then((data) => {
+        if (!cancelled) {
+          setBackupEntries(data.backups ?? []);
+          setBackupListState("idle");
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setBackupListState("error");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [backupPickerOpen, boardId, readOnly]);
+
+  const promoteThisBackup = useCallback(async () => {
+    if (!readOnlyBackup || promoteBusy) return;
+    if (!window.confirm(t("backup.promoteConfirm"))) return;
+    setPromoteBusy(true);
+    try {
+      const r = await fetch(
+        `/api/boards/${encodeURIComponent(boardId)}/promote-backup`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            revision: readOnlyBackup.checkpointRevision,
+          }),
+        },
+      );
+      if (!r.ok) throw new Error(String(r.status));
+      location.href = `/board/${encodeURIComponent(boardId)}`;
+    } catch {
+      window.alert(t("backup.promoteFailed"));
+      setPromoteBusy(false);
+    }
+  }, [boardId, promoteBusy, readOnlyBackup, t]);
 
   const postitColorOptions = useMemo(
     () =>
@@ -1107,6 +1172,11 @@ export function WhiteboardCanvas({
       return next;
     });
   }, []);
+
+  useEffect(() => {
+    if (readOnly) setTool("select");
+  }, [readOnly]);
+
   const [rectRounded, setRectRounded] = useState(true);
   const [postitColor, setPostitColor] = useState(POSTIT_COLOR_META[0]!.value);
   const [rectFillColor, setRectFillColor] = useState("#1e2a3f");
@@ -1398,13 +1468,14 @@ export function WhiteboardCanvas({
   const showLayerControls = selectedIds.length > 0;
 
   const attributesBarHasContent =
-    showRectCorners ||
-    showRectFillColor ||
-    showShapeStrokeColor ||
-    showStickyColor ||
-    showTypoToolbar ||
-    showLinkRow ||
-    showLayerControls;
+    !readOnly &&
+    (showRectCorners ||
+      showRectFillColor ||
+      showShapeStrokeColor ||
+      showStickyColor ||
+      showTypoToolbar ||
+      showLinkRow ||
+      showLayerControls);
 
   const rectFillApplyDisabled = !selectedElements.some(
     (e) => e.type === "rect" && !e.locked,
@@ -1422,6 +1493,10 @@ export function WhiteboardCanvas({
     top: number;
     transform: string;
   }>({ left: 0, top: 0, transform: "none" });
+
+  useEffect(() => {
+    if (readOnly) setAttrSubPanel(null);
+  }, [readOnly]);
 
   useEffect(() => {
     if (selectedIds.length === 0) setAttrSubPanel(null);
@@ -1821,6 +1896,7 @@ export function WhiteboardCanvas({
       e.clipboardData?.setData("text/plain", json);
     };
     const onPaste = (e: ClipboardEvent) => {
+      if (readOnly) return;
       if (isEditableClipboardTarget()) return;
       const cd = e.clipboardData;
       if (!cd) return;
@@ -1845,10 +1921,11 @@ export function WhiteboardCanvas({
       window.removeEventListener("copy", onCopy);
       window.removeEventListener("paste", onPaste);
     };
-  }, [pasteElementsFromClipboard, pasteImageFromFile, selectedIds]);
+  }, [pasteElementsFromClipboard, pasteImageFromFile, readOnly, selectedIds]);
 
   const queueTextPatch = useCallback(
     (id: string, patch: Partial<BoardElement>) => {
+      if (readOnly) return;
       const node = elementsRef.current.find((x) => x.id === id);
       if (node?.locked) return;
       const t = textTimers.current;
@@ -1858,7 +1935,7 @@ export function WhiteboardCanvas({
         delete t[id];
       }, 240);
     },
-    [sendOp],
+    [readOnly, sendOp],
   );
 
   const flushMove = useCallback(() => {
@@ -2059,6 +2136,7 @@ export function WhiteboardCanvas({
 
   const beginPendingMoveFromPointer = useCallback(
     (e: React.PointerEvent, el: BoardElement, nextSel: string[]) => {
+      if (readOnly) return;
       const vp = viewportRef.current;
       if (!vp) return;
       const rect = vp.getBoundingClientRect();
@@ -2090,13 +2168,14 @@ export function WhiteboardCanvas({
       };
       (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
     },
-    [optimisticLayoutById],
+    [optimisticLayoutById, readOnly],
   );
 
   const beginSelectDragFromPointer = useCallback(
     (e: React.PointerEvent, el: BoardElement, nextSel: string[]) => {
       setSelectedIds(nextSel);
       if (!nextSel.includes(el.id)) return;
+      if (readOnly) return;
 
       const anyLocked = nextSel.some((id) =>
         isBoardElementLocked(elementsRef.current.find((x) => x.id === id)),
@@ -2105,12 +2184,28 @@ export function WhiteboardCanvas({
 
       startMoveGestureFromPointer(e, el, nextSel);
     },
-    [startMoveGestureFromPointer],
+    [readOnly, startMoveGestureFromPointer],
   );
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const textField = isTextFieldTarget(e.target);
+
+      if (readOnly) {
+        if (e.code === "Space") {
+          const t = e.target as HTMLElement | null;
+          if (
+            t &&
+            (textField ||
+              t.closest("button, a, [role='button']"))
+          ) {
+            return;
+          }
+          e.preventDefault();
+          setSpaceDown(true);
+        }
+        return;
+      }
 
       if (e.code === "Space") {
         const t = e.target as HTMLElement | null;
@@ -2247,6 +2342,7 @@ export function WhiteboardCanvas({
     sendBackward,
     copyLink,
     toggleRectRounded,
+    readOnly,
   ]);
 
   useEffect(() => {
@@ -2671,7 +2767,7 @@ export function WhiteboardCanvas({
   };
 
   const onHandleDown = (e: React.PointerEvent, el: BoardElement, h: Handle) => {
-    if (el.locked) return;
+    if (readOnly || el.locked) return;
     e.stopPropagation();
     const vp = viewportRef.current;
     if (!vp) return;
@@ -2725,9 +2821,41 @@ export function WhiteboardCanvas({
   return (
     <div
       className={
-        "boardRoot" + (toolDockFloating ? " boardRootToolDockFloat" : "")
+        "boardRoot" +
+        (toolDockFloating ? " boardRootToolDockFloat" : "") +
+        (readOnlyBackup ? " boardRootReadOnlyBackup" : "")
       }
     >
+      {readOnlyBackup && (
+        <div
+          className="backupReadOnlyBar"
+          role="region"
+          aria-label={t("backup.readOnlyBarAria")}
+        >
+          <span className="backupReadOnlyBarMsg">
+            {t("backup.readOnlyBanner", {
+              rev: readOnlyBackup.checkpointRevision,
+            })}
+          </span>
+          <div className="backupReadOnlyBarActions">
+            <button
+              type="button"
+              className="btn backupPromoteBtn"
+              title={t("backup.promoteTitle")}
+              disabled={promoteBusy}
+              onClick={() => void promoteThisBackup()}
+            >
+              {promoteBusy ? t("backup.promoting") : t("backup.promote")}
+            </button>
+            <a
+              className="btn backupBackLink"
+              href={`/board/${encodeURIComponent(boardId)}`}
+            >
+              {t("backup.backToLive")}
+            </a>
+          </div>
+        </div>
+      )}
       <aside
         ref={toolDockRef}
         className={"toolDock" + (toolDockFloating ? " toolDockFloating" : "")}
@@ -2762,75 +2890,177 @@ export function WhiteboardCanvas({
             </button>
           )}
         </div>
-        <div className="toolDockSection">
-          <div className="toolDockSectionHead">{t("dock.tools")}</div>
-          <div className="toolDockSectionBody">
-            {TOOL_DOCK_DEFS.map(({ id, labelKey, hintKey, Icon }) => (
-              <button
-                key={id}
-                type="button"
-                className={
-                  "toolBtn toolDockToolBtn" + (tool === id ? " active" : "")
-                }
-                title={t(hintKey)}
-                aria-label={t(labelKey)}
-                onClick={() => setTool(id)}
-              >
-                <Icon />
-              </button>
-            ))}
-            <button
-              type="button"
-              className={
-                "toolBtn toolDockToolBtn" + (snapEnabled ? " active" : "")
-              }
-              title={t("snap.hint")}
-              aria-label={t("snap.label")}
-              aria-pressed={snapEnabled}
-              onClick={toggleSnapEnabled}
-            >
-              <IconSnap />
-            </button>
-            <button
-              type="button"
-              className="toolBtn toolDockToolBtn"
-              title={t("view.zoomToFitTitle")}
-              aria-label={t("view.zoomToFit")}
-              onClick={zoomToFit}
-            >
-              <IconZoomFit />
-            </button>
-          </div>
-        </div>
-        <div className="toolDockSection toolDockLang">
-          <LanguageSwitcher compact />
-        </div>
-        <div className="toolDockSection toolDockHistory">
-          <div className="toolDockSectionHead">{t("dock.history")}</div>
-          <div className="toolDockSectionBody toolDockHistoryButtons">
-            <button
-              type="button"
-              className="toolBtn toolBtnIcon"
-              title={t("history.undoTitle")}
-              aria-label={t("history.undo")}
-              onClick={undo}
-              disabled={!canUndo || !connected}
-            >
-              <IconUndo />
-            </button>
-            <button
-              type="button"
-              className="toolBtn toolBtnIcon"
-              title={t("history.redoTitle")}
-              aria-label={t("history.redo")}
-              onClick={redo}
-              disabled={!canRedo || !connected}
-            >
-              <IconRedo />
-            </button>
-          </div>
-        </div>
+        {readOnly ? (
+          <>
+            <div className="toolDockSection">
+              <div className="toolDockSectionHead">{t("backup.section")}</div>
+              <div className="toolDockSectionBody toolDockHistoryButtons">
+                <a
+                  className="toolBtn toolDockToolBtn"
+                  href={`/board/${encodeURIComponent(boardId)}`}
+                  title={t("backup.backToLiveTitle")}
+                >
+                  {t("backup.backToLive")}
+                </a>
+                <button
+                  type="button"
+                  className="toolBtn toolDockToolBtn"
+                  title={t("view.zoomToFitTitle")}
+                  aria-label={t("view.zoomToFit")}
+                  onClick={zoomToFit}
+                >
+                  <IconZoomFit />
+                </button>
+              </div>
+            </div>
+            <div className="toolDockSection toolDockLang">
+              <LanguageSwitcher compact />
+            </div>
+          </>
+        ) : (
+          <>
+            <div className="toolDockSection">
+              <div className="toolDockSectionHead">{t("dock.tools")}</div>
+              <div className="toolDockSectionBody">
+                {TOOL_DOCK_DEFS.map(({ id, labelKey, hintKey, Icon }) => (
+                  <button
+                    key={id}
+                    type="button"
+                    className={
+                      "toolBtn toolDockToolBtn" + (tool === id ? " active" : "")
+                    }
+                    title={t(hintKey)}
+                    aria-label={t(labelKey)}
+                    onClick={() => setTool(id)}
+                  >
+                    <Icon />
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  className={
+                    "toolBtn toolDockToolBtn" + (snapEnabled ? " active" : "")
+                  }
+                  title={t("snap.hint")}
+                  aria-label={t("snap.label")}
+                  aria-pressed={snapEnabled}
+                  onClick={toggleSnapEnabled}
+                >
+                  <IconSnap />
+                </button>
+                <button
+                  type="button"
+                  className="toolBtn toolDockToolBtn"
+                  title={t("view.zoomToFitTitle")}
+                  aria-label={t("view.zoomToFit")}
+                  onClick={zoomToFit}
+                >
+                  <IconZoomFit />
+                </button>
+              </div>
+            </div>
+            <div className="toolDockSection">
+              <div className="toolDockSectionHead">{t("backup.section")}</div>
+              <div className="toolDockSectionBody">
+                <button
+                  type="button"
+                  className="toolBtn toolDockToolBtn"
+                  title={t("backup.openPickerTitle")}
+                  aria-label={t("backup.openPickerTitle")}
+                  onClick={() => setBackupPickerOpen(true)}
+                >
+                  {t("backup.openPicker")}
+                </button>
+              </div>
+            </div>
+            <div className="toolDockSection toolDockLang">
+              <LanguageSwitcher compact />
+            </div>
+            <div className="toolDockSection toolDockHistory">
+              <div className="toolDockSectionHead">{t("dock.history")}</div>
+              <div className="toolDockSectionBody toolDockHistoryButtons">
+                <button
+                  type="button"
+                  className="toolBtn toolBtnIcon"
+                  title={t("history.undoTitle")}
+                  aria-label={t("history.undo")}
+                  onClick={undo}
+                  disabled={!canUndo || !connected}
+                >
+                  <IconUndo />
+                </button>
+                <button
+                  type="button"
+                  className="toolBtn toolBtnIcon"
+                  title={t("history.redoTitle")}
+                  aria-label={t("history.redo")}
+                  onClick={redo}
+                  disabled={!canRedo || !connected}
+                >
+                  <IconRedo />
+                </button>
+              </div>
+            </div>
+          </>
+        )}
       </aside>
+      {backupPickerOpen && !readOnly && (
+        <div
+          className="backupModalBackdrop"
+          role="presentation"
+          onPointerDown={() => setBackupPickerOpen(false)}
+        >
+          <div
+            className="backupModal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="backup-modal-title"
+            onPointerDown={(e) => e.stopPropagation()}
+          >
+            <div className="backupModalHead">
+              <h2 id="backup-modal-title" className="backupModalTitle">
+                {t("backup.modalTitle")}
+              </h2>
+              <button
+                type="button"
+                className="toolBtn backupModalClose"
+                aria-label={t("backup.close")}
+                onClick={() => setBackupPickerOpen(false)}
+              >
+                ×
+              </button>
+            </div>
+            {backupListState === "loading" && (
+              <p className="muted">{t("backup.listLoading")}</p>
+            )}
+            {backupListState === "error" && (
+              <p className="backupModalError">{t("backup.listFailed")}</p>
+            )}
+            {backupListState === "idle" && backupEntries.length === 0 && (
+              <p className="muted">{t("backup.empty")}</p>
+            )}
+            {backupListState === "idle" && backupEntries.length > 0 && (
+              <ul className="backupModalList">
+                {backupEntries.map((b) => (
+                  <li key={b.revision}>
+                    <a
+                      className="backupModalLink"
+                      href={`/board/${encodeURIComponent(boardId)}/backup/${b.revision}`}
+                    >
+                      {t("backup.openRev", { rev: b.revision })}
+                    </a>
+                    {b.savedAt ? (
+                      <span className="backupModalDate muted">
+                        {new Date(b.savedAt).toLocaleString()}
+                      </span>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </div>
+      )}
       {attributesBarHasContent && (
         <div
           ref={attrBarRef}
@@ -3512,6 +3742,7 @@ export function WhiteboardCanvas({
                   selected={selectedSet.has(el.id)}
                   tool={tool}
                   creationBorderHover={creationBorderHoverId === el.id}
+                  boardReadOnly={readOnly}
                   onBodyDown={(e) => onElementDown(e, disp)}
                   queueTextPatch={queueTextPatch}
                   onLockToggle={toggleElementLock}
@@ -3519,7 +3750,8 @@ export function WhiteboardCanvas({
                 {selectedIds.length === 1 &&
                   selectedIds[0] === el.id &&
                   (tool === "select" || isCreationTool(tool)) &&
-                  !disp.locked && (
+                  !disp.locked &&
+                  !readOnly && (
                   <div
                     className="el"
                     style={{
@@ -3566,8 +3798,20 @@ export function WhiteboardCanvas({
         </div>
       </div>
       <div className="boardStatus" aria-live="polite">
-        <span className={connected ? "boardStatusPiece boardStatusLive" : "boardStatusPiece"}>
-          {connected ? t("board.live") : t("board.connecting")}
+        <span
+          className={
+            readOnly
+              ? "boardStatusPiece"
+              : connected
+                ? "boardStatusPiece boardStatusLive"
+                : "boardStatusPiece"
+          }
+        >
+          {readOnly
+            ? t("backup.statusReadOnly")
+            : connected
+              ? t("board.live")
+              : t("board.connecting")}
         </span>
         <span className="boardStatusSep" aria-hidden="true">
           ·
@@ -3597,6 +3841,7 @@ function BoardItem({
   selected,
   tool,
   creationBorderHover = false,
+  boardReadOnly = false,
   onBodyDown,
   queueTextPatch,
   onLockToggle,
@@ -3605,6 +3850,7 @@ function BoardItem({
   selected: boolean;
   tool: ToolKind;
   creationBorderHover?: boolean;
+  boardReadOnly?: boolean;
   onBodyDown: (e: React.PointerEvent) => void;
   queueTextPatch: (id: string, patch: Partial<BoardElement>) => void;
   onLockToggle: (id: string) => void;
@@ -3631,7 +3877,8 @@ function BoardItem({
   }, [el.type === "rect" ? el.content : null, el.id]);
 
   const locked = !!el.locked;
-  const bodyCursor = locked
+  const ro = boardReadOnly || locked;
+  const bodyCursor = ro
     ? "default"
     : tool === "select"
       ? "move"
@@ -3679,7 +3926,7 @@ function BoardItem({
       >
         <textarea
           value={rectContent}
-          readOnly={locked}
+          readOnly={ro}
           onChange={(e) => {
             const v = e.target.value;
             setRectContent(v);
@@ -3702,7 +3949,7 @@ function BoardItem({
             textAlign: ph,
           }}
           onPointerDown={(e) => {
-            if (!locked && tool !== "select") e.stopPropagation();
+            if (!ro && tool !== "select") e.stopPropagation();
           }}
         />
         {linkHref && <ItemLinkAnchor href={linkHref} />}
@@ -3743,7 +3990,7 @@ function BoardItem({
       >
         <textarea
           value={postitText}
-          readOnly={locked}
+          readOnly={ro}
           onChange={(e) => {
             const v = e.target.value;
             setPostitText(v);
@@ -3766,7 +4013,7 @@ function BoardItem({
             textAlign: ph,
           }}
           onPointerDown={(e) => {
-            if (!locked && tool !== "select") e.stopPropagation();
+            if (!ro && tool !== "select") e.stopPropagation();
           }}
         />
         {linkHref && <ItemLinkAnchor href={linkHref} />}
@@ -3837,7 +4084,7 @@ function BoardItem({
       >
         <input
           value={label}
-          readOnly={locked}
+          readOnly={ro}
           onChange={(e) => {
             const v = e.target.value;
             setLabel(v);
@@ -3855,7 +4102,7 @@ function BoardItem({
             textAlign: ph,
           }}
           onPointerDown={(e) => {
-            if (!locked && tool !== "select") e.stopPropagation();
+            if (!ro && tool !== "select") e.stopPropagation();
           }}
         />
         {locked && (

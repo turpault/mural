@@ -43,6 +43,31 @@ export const EN_MESSAGES = {
   "dock.subpanelPlacementTitle": "Text alignment in the box",
   "dock.subpanelLayer": "Layers",
   "dock.subpanelLayerTitle": "Stacking order, align and distribute",
+  "backup.section": "Board",
+  "backup.openPicker": "Past backups…",
+  "backup.openPickerTitle": "Open a saved backup (read-only)",
+  "backup.modalTitle": "Past backups",
+  "backup.close": "Close",
+  "backup.empty":
+    "No backups yet. The server saves a snapshot every 100 edits (revisions 100, 200, …).",
+  "backup.openRev": "Revision {rev}",
+  "backup.listLoading": "Loading backups…",
+  "backup.listFailed": "Could not load the backup list.",
+  "backup.loading": "Loading backup…",
+  "backup.loadFailed": "Could not load this backup.",
+  "backup.backToLive": "Live board",
+  "backup.backToLiveTitle": "Return to the editable live board",
+  "backup.readOnlyBarAria": "Read-only backup view",
+  "backup.readOnlyBanner":
+    "Viewing backup at revision {rev} (read-only). Edits are disabled.",
+  "backup.promote": "Restore this version",
+  "backup.promoteTitle":
+    "Replace the live board with this backup; collaborators receive the new state",
+  "backup.promoteConfirm":
+    "Restore this backup as the live board? The current live version will be replaced for everyone connected. This cannot be undone from here (a new backup will form after more edits).",
+  "backup.promoteFailed": "Could not restore this backup. Try again.",
+  "backup.promoting": "Restoring…",
+  "backup.statusReadOnly": "Read-only backup",
   "dock.dragHandleAria": "Drag to move tools palette",
   "dock.dockTitle": "Dock tools to the left edge",
 
@@ -205,6 +230,31 @@ export const FR_MESSAGES: Record<MessageKey, string> = {
   "dock.subpanelPlacementTitle": "Alignement du texte dans l’élément",
   "dock.subpanelLayer": "Calques",
   "dock.subpanelLayerTitle": "Ordre, aligner et répartir",
+  "backup.section": "Tableau",
+  "backup.openPicker": "Anciennes sauvegardes…",
+  "backup.openPickerTitle": "Ouvrir une sauvegarde (lecture seule)",
+  "backup.modalTitle": "Sauvegardes",
+  "backup.close": "Fermer",
+  "backup.empty":
+    "Pas encore de sauvegarde. Le serveur enregistre un instantané tous les 100 changements (révisions 100, 200, …).",
+  "backup.openRev": "Révision {rev}",
+  "backup.listLoading": "Chargement des sauvegardes…",
+  "backup.listFailed": "Impossible de charger la liste des sauvegardes.",
+  "backup.loading": "Chargement de la sauvegarde…",
+  "backup.loadFailed": "Impossible de charger cette sauvegarde.",
+  "backup.backToLive": "Tableau en direct",
+  "backup.backToLiveTitle": "Revenir au tableau modifiable",
+  "backup.readOnlyBarAria": "Vue sauvegarde en lecture seule",
+  "backup.readOnlyBanner":
+    "Sauvegarde révision {rev} (lecture seule). Les modifications sont désactivées.",
+  "backup.promote": "Restaurer cette version",
+  "backup.promoteTitle":
+    "Remplacer le tableau en direct par cette sauvegarde ; les collaborateurs reçoivent le nouvel état",
+  "backup.promoteConfirm":
+    "Restaurer cette sauvegarde comme tableau en direct ? La version actuelle sera remplacée pour toutes les personnes connectées. Vous ne pourrez pas annuler depuis ici (une nouvelle sauvegarde se créera après d’autres modifications).",
+  "backup.promoteFailed": "Échec de la restauration. Réessayez.",
+  "backup.promoting": "Restauration…",
+  "backup.statusReadOnly": "Sauvegarde (lecture seule)",
   "dock.dragHandleAria": "Glisser pour déplacer la palette d’outils",
   "dock.dockTitle": "Ancrer les outils à gauche",
 

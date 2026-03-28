@@ -3,8 +3,11 @@ import type { BoardElement, ClientMessage, ClientOpMessage } from "./shared/prot
 import { sanitizeBoardId } from "./shared/protocol";
 import {
   flushAllPending,
+  listBackups,
+  loadBackupFile,
   loadBoard,
   scheduleSave,
+  writeRevisionBackup,
   type PersistedBoard,
 } from "./server/persistence";
 import {
@@ -67,6 +70,62 @@ const server = Bun.serve<SocketData>({
     if (url.pathname === "/health") {
       return Response.json({ status: "ok" });
     }
+
+    const listM = url.pathname.match(/^\/api\/boards\/([^/]+)\/backups\/?$/);
+    if (listM && req.method === "GET") {
+      const boardId = sanitizeBoardId(listM[1]);
+      if (!boardId) return new Response("Invalid board", { status: 400 });
+      const entries = await listBackups(boardId);
+      return Response.json({ backups: entries });
+    }
+
+    const oneM = url.pathname.match(/^\/api\/boards\/([^/]+)\/backups\/(\d+)\/?$/);
+    if (oneM && req.method === "GET") {
+      const boardId = sanitizeBoardId(oneM[1]);
+      const rev = Number(oneM[2]);
+      if (!boardId || !Number.isFinite(rev) || rev <= 0) {
+        return new Response("Invalid request", { status: 400 });
+      }
+      const snap = await loadBackupFile(boardId, rev);
+      if (!snap) return new Response("Not found", { status: 404 });
+      return Response.json(snap);
+    }
+
+    const promM = url.pathname.match(/^\/api\/boards\/([^/]+)\/promote-backup\/?$/);
+    if (promM && req.method === "POST") {
+      const boardId = sanitizeBoardId(promM[1]);
+      if (!boardId) return new Response("Invalid board", { status: 400 });
+      let body: { revision?: number };
+      try {
+        body = (await req.json()) as { revision?: number };
+      } catch {
+        return new Response("Bad JSON", { status: 400 });
+      }
+      const checkpointRevision = body.revision;
+      if (typeof checkpointRevision !== "number" || checkpointRevision <= 0) {
+        return new Response("Invalid revision", { status: 400 });
+      }
+      const backup = await loadBackupFile(boardId, checkpointRevision);
+      if (!backup) return new Response("Backup not found", { status: 404 });
+      const state = await getBoardState(boardId);
+      const newState: PersistedBoard = {
+        revision: state.revision + 1,
+        elements: structuredClone(backup.elements),
+      };
+      boards.set(boardId, newState);
+      scheduleSave(boardId, newState);
+      const snapPayload = JSON.stringify({
+        t: "snapshot",
+        revision: newState.revision,
+        elements: newState.elements,
+      } satisfies import("./shared/protocol").ServerSnapshotMessage);
+      roomBroadcastAll(boardId, snapPayload);
+      return Response.json({
+        ok: true,
+        revision: newState.revision,
+      });
+    }
+
     if (url.pathname === "/ws") {
       const boardId = sanitizeBoardId(url.searchParams.get("boardId"));
       if (!boardId) return new Response("Missing boardId", { status: 400 });
@@ -117,6 +176,9 @@ const server = Bun.serve<SocketData>({
         const ok = applyOp(state, data.op);
         if (!ok) return;
         scheduleSave(boardId, state);
+        void writeRevisionBackup(boardId, state).catch(() => {
+          /* ignore backup IO errors */
+        });
         const payload = JSON.stringify({
           t: "patch",
           revision: state.revision,
