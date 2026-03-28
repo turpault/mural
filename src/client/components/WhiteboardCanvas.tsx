@@ -2138,14 +2138,17 @@ export function WhiteboardCanvas({
         return;
       }
 
+      /* Capture-phase listener + stopPropagation so Safari does not steal ⌘Z / redo. */
       if (mod && (e.key === "z" || e.key === "Z")) {
         e.preventDefault();
+        e.stopPropagation();
         if (e.shiftKey) redo();
         else undo();
         return;
       }
       if (mod && (e.key === "y" || e.key === "Y")) {
         e.preventDefault();
+        e.stopPropagation();
         redo();
         return;
       }
@@ -2219,11 +2222,12 @@ export function WhiteboardCanvas({
     const onKeyUp = (e: KeyboardEvent) => {
       if (e.code === "Space") setSpaceDown(false);
     };
-    window.addEventListener("keydown", onKeyDown);
-    window.addEventListener("keyup", onKeyUp);
+    const keyOpts = { capture: true };
+    window.addEventListener("keydown", onKeyDown, keyOpts);
+    window.addEventListener("keyup", onKeyUp, keyOpts);
     return () => {
-      window.removeEventListener("keydown", onKeyDown);
-      window.removeEventListener("keyup", onKeyUp);
+      window.removeEventListener("keydown", onKeyDown, keyOpts);
+      window.removeEventListener("keyup", onKeyUp, keyOpts);
     };
   }, [
     selectedIds,
