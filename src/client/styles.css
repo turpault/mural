@@ -167,9 +167,30 @@ h1, h2 { margin: 0; font-weight: 700; letter-spacing: -0.02em; }
   gap: 8px;
 }
 
-.backupPromoteBtn {
-  font-size: 12px;
-  padding: 6px 12px;
+.backupPromoteIconBtn {
+  padding: 8px;
+  min-width: 40px;
+  min-height: 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 0;
+}
+
+.backupPromoteIconBtn svg {
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+}
+
+.backupPromoteIconBtnBusy svg {
+  animation: backupPromoteSpin 0.7s linear infinite;
+}
+
+@keyframes backupPromoteSpin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 .backupBackLink {

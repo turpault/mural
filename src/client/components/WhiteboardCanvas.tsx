@@ -273,6 +273,41 @@ function IconDuplicateBoard(): JSX.Element {
   );
 }
 
+/** Restore backup snapshot as the live board (document + promote arrow) */
+function IconRestoreToLive(): JSX.Element {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden={true}
+    >
+      <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7z" />
+      <path d="M15 2v6h6" />
+      <path d="M12 11v8" />
+      <path d="m9 15 3-3 3 3" />
+    </svg>
+  );
+}
+
+function IconPromoteBusySpinner(): JSX.Element {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.5"
+      strokeLinecap="round"
+      aria-hidden={true}
+    >
+      <path d="M12 2a10 10 0 1 1-2.64 19.54" />
+    </svg>
+  );
+}
+
 function IconAlignTop(): JSX.Element {
   return (
     <svg
@@ -2898,12 +2933,17 @@ export function WhiteboardCanvas({
           <div className="backupReadOnlyBarActions">
             <button
               type="button"
-              className="btn backupPromoteBtn"
+              className={
+                "btn primary backupPromoteIconBtn" +
+                (promoteBusy ? " backupPromoteIconBtnBusy" : "")
+              }
               title={t("backup.promoteTitle")}
+              aria-label={t("backup.promoteTitle")}
+              aria-busy={promoteBusy}
               disabled={promoteBusy}
               onClick={() => void promoteThisBackup()}
             >
-              {promoteBusy ? t("backup.promoting") : t("backup.promote")}
+              {promoteBusy ? <IconPromoteBusySpinner /> : <IconRestoreToLive />}
             </button>
             <a
               className="btn backupBackLink"
