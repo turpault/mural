@@ -346,6 +346,26 @@ export function WhiteboardCanvas({
   const elementsRef = useRef(elements);
   elementsRef.current = elements;
 
+  /** Next z for new items; maxZOf(elementsRef) can be stale before optimistic add re-renders (two quick post-its → duplicate z). */
+  const nextZRef = useRef(1);
+
+  useEffect(() => {
+    const m = maxZOf(elements);
+    nextZRef.current = Math.max(nextZRef.current, m + 1);
+  }, [elements]);
+
+  const allocateZ = useCallback(() => {
+    const z = nextZRef.current;
+    nextZRef.current = z + 1;
+    return z;
+  }, []);
+
+  const allocateZBlock = useCallback((n: number) => {
+    const start = nextZRef.current;
+    nextZRef.current += n;
+    return start;
+  }, []);
+
   const [tool, setTool] = useState<ToolKind>("select");
   const [rectRounded, setRectRounded] = useState(true);
   const [postitColor, setPostitColor] = useState(POSTIT_COLOR_OPTIONS[0]!.value);
@@ -538,7 +558,7 @@ export function WhiteboardCanvas({
         toPaste,
         x + PASTE_OFFSET,
         y + PASTE_OFFSET,
-        maxZOf(elementsRef.current) + 1,
+        allocateZBlock(toPaste.length),
       );
       const ids: string[] = [];
       for (const c of clones) {
@@ -547,7 +567,7 @@ export function WhiteboardCanvas({
       }
       setSelectedIds(ids);
     },
-    [getPasteCenterWorld, sendOp],
+    [allocateZBlock, getPasteCenterWorld, sendOp],
   );
 
   const pasteImageFromFile = useCallback(
@@ -578,7 +598,7 @@ export function WhiteboardCanvas({
             y: cy - h / 2 + PASTE_OFFSET,
             w,
             h,
-            z: maxZOf(elementsRef.current) + 1,
+            z: allocateZ(),
             src: safe,
           };
           sendOp({ kind: "add", element: el });
@@ -588,7 +608,7 @@ export function WhiteboardCanvas({
       };
       reader.readAsDataURL(file);
     },
-    [getPasteCenterWorld, sendOp],
+    [allocateZ, getPasteCenterWorld, sendOp],
   );
 
   useEffect(() => {
@@ -1004,7 +1024,7 @@ export function WhiteboardCanvas({
           y: ny,
           w: bw,
           h: bh,
-          z: maxZOf(elementsRef.current) + 1,
+          z: allocateZ(),
           stroke: "#e8eef7",
           strokeWidth: 3,
           points: norm,
@@ -1020,7 +1040,7 @@ export function WhiteboardCanvas({
       window.removeEventListener("pointerup", onUp);
       window.removeEventListener("pointercancel", onUp);
     };
-  }, [flushMove, flushResize, scheduleMove, scheduleResize, sendOp]);
+  }, [allocateZ, flushMove, flushResize, scheduleMove, scheduleResize, sendOp]);
 
   const onWheel = (e: React.WheelEvent) => {
     e.preventDefault();
@@ -1060,7 +1080,7 @@ export function WhiteboardCanvas({
       setSelectedIds([]);
       return;
     }
-    const z = maxZOf(elementsRef.current) + 1;
+    const z = allocateZ();
     if (tool === "rect") {
       const id = crypto.randomUUID();
       sendOp({
