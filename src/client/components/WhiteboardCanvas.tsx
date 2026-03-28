@@ -213,12 +213,25 @@ function handleStyle(h: Handle): CSSProperties {
   return { left: `${lx}%`, top: `${ly}%` };
 }
 
+type LayoutBox = { x: number; y: number; w: number; h: number };
+
 function displayEl(
   el: BoardElement,
   resizePreview: { id: string; x: number; y: number; w: number; h: number } | null,
   dragBox: { ids: string[]; dx: number; dy: number } | null,
+  optimisticById: Record<string, LayoutBox>,
 ): BoardElement {
   let e = el;
+  const opt = optimisticById[el.id];
+  if (opt) {
+    e = {
+      ...(e as object),
+      x: opt.x,
+      y: opt.y,
+      w: opt.w,
+      h: opt.h,
+    } as BoardElement;
+  }
   if (resizePreview && resizePreview.id === el.id) {
     e = {
       ...(e as object),
@@ -296,6 +309,8 @@ export function WhiteboardCanvas({
     dy: number;
   } | null>(null);
   const [creationBorderHoverId, setCreationBorderHoverId] = useState<string | null>(null);
+  /** Until server patch lands, keep flushed move/resize geometry to avoid a flash at old x,y,w,h. */
+  const [optimisticLayoutById, setOptimisticLayoutById] = useState<Record<string, LayoutBox>>({});
 
   const modeRef = useRef<Mode | null>(null);
   const viewRef = useRef(view);
@@ -346,6 +361,30 @@ export function WhiteboardCanvas({
       setCreationBorderHoverId(null);
     }
   }, [tool]);
+
+  useEffect(() => {
+    setOptimisticLayoutById((prev) => {
+      const ids = Object.keys(prev);
+      if (ids.length === 0) return prev;
+      let changed = false;
+      const next = { ...prev };
+      for (const id of ids) {
+        const o = prev[id];
+        const node = elements.find((e) => e.id === id);
+        if (
+          node &&
+          node.x === o.x &&
+          node.y === o.y &&
+          node.w === o.w &&
+          node.h === o.h
+        ) {
+          delete next[id];
+          changed = true;
+        }
+      }
+      return changed ? next : prev;
+    });
+  }, [elements]);
 
   useEffect(() => {
     for (const id of selectedIds) {
@@ -505,6 +544,17 @@ export function WhiteboardCanvas({
   const flushMove = useCallback(() => {
     const batch = { ...pendingMoves.current };
     pendingMoves.current = {};
+    if (Object.keys(batch).length === 0) return;
+    setOptimisticLayoutById((prev) => {
+      const next = { ...prev };
+      for (const [id, pos] of Object.entries(batch)) {
+        const node = elementsRef.current.find((x) => x.id === id);
+        if (node) {
+          next[id] = { x: pos.x, y: pos.y, w: node.w, h: node.h };
+        }
+      }
+      return next;
+    });
     for (const [id, pos] of Object.entries(batch)) {
       sendOp({ kind: "update", id, patch: { x: pos.x, y: pos.y } });
     }
@@ -514,6 +564,10 @@ export function WhiteboardCanvas({
     const p = pendingResize.current;
     pendingResize.current = null;
     if (!p) return;
+    setOptimisticLayoutById((prev) => ({
+      ...prev,
+      [p.id]: { x: p.x, y: p.y, w: p.w, h: p.h },
+    }));
     sendOp({
       kind: "update",
       id: p.id,
@@ -613,7 +667,8 @@ export function WhiteboardCanvas({
             node.type === "pen" ||
             node.type === "image")
         ) {
-          starts[id] = { x: node.x, y: node.y };
+          const o = optimisticLayoutById[id];
+          starts[id] = { x: o?.x ?? node.x, y: o?.y ?? node.y };
         }
       }
       modeRef.current = {
@@ -626,7 +681,7 @@ export function WhiteboardCanvas({
       };
       (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
     },
-    [],
+    [optimisticLayoutById],
   );
 
   useEffect(() => {
@@ -811,6 +866,8 @@ export function WhiteboardCanvas({
     const onUp = () => {
       const m = modeRef.current;
       modeRef.current = null;
+      flushMove();
+      flushResize();
       setResizePreview(null);
       setDragBox(null);
       if (m?.kind === "pen" && m.points.length > 1) {
@@ -844,8 +901,6 @@ export function WhiteboardCanvas({
         };
         sendOp({ kind: "add", element: el });
       }
-      flushMove();
-      flushResize();
     };
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onUp);
@@ -1401,7 +1456,7 @@ export function WhiteboardCanvas({
             </div>
           ))}
           {sorted.map((el) => {
-            const disp = displayEl(el, resizePreview, dragBox);
+            const disp = displayEl(el, resizePreview, dragBox, optimisticLayoutById);
             return (
               <div key={el.id}>
                 <BoardItem
