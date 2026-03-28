@@ -26,6 +26,7 @@ import {
   serializeBoardClipboardPayload,
 } from "../boardClipboard";
 import { useBoardWs } from "../useBoardWs";
+import { LanguageSwitcher, useI18n, type MessageKey } from "../i18n";
 
 type View = { x: number; y: number; scale: number };
 type Handle = "nw" | "n" | "ne" | "e" | "se" | "s" | "sw" | "w";
@@ -110,14 +111,15 @@ function IconExternalLink() {
 }
 
 function ItemLinkAnchor({ href }: { href: string }) {
+  const { t } = useI18n();
   return (
     <a
       className="elItemLinkIcon"
       href={href}
       target="_blank"
       rel="noopener noreferrer"
-      title="Open link"
-      aria-label="Open link"
+      title={t("link.openTitle")}
+      aria-label={t("link.openAria")}
       onPointerDown={(e) => e.stopPropagation()}
     >
       <IconExternalLink />
@@ -168,16 +170,13 @@ function ElementLockChip({
   locked: boolean;
   onToggle: (id: string) => void;
 }) {
+  const { t } = useI18n();
   return (
     <button
       type="button"
       className="elItemLockIcon"
-      title={
-        locked
-          ? "Unlock — move, resize, and edit"
-          : "Lock — prevent move, resize, and edit"
-      }
-      aria-label={locked ? "Unlock item" : "Lock item"}
+      title={locked ? t("lock.unlockTitle") : t("lock.lockTitle")}
+      aria-label={locked ? t("lock.unlockAria") : t("lock.lockAria")}
       onPointerDown={(e) => e.stopPropagation()}
       onClick={(e) => {
         e.stopPropagation();
@@ -189,45 +188,62 @@ function ElementLockChip({
   );
 }
 
-const POSTIT_COLOR_OPTIONS: { value: string; label: string }[] = [
-  { value: "#fef08a", label: "Yellow" },
-  { value: "#fecaca", label: "Pink" },
-  { value: "#bfdbfe", label: "Blue" },
-  { value: "#bbf7d0", label: "Green" },
-  { value: "#e9d5ff", label: "Purple" },
-  { value: "#fed7aa", label: "Orange" },
+const POSTIT_COLOR_META: { value: string; labelKey: MessageKey }[] = [
+  { value: "#fef08a", labelKey: "opt.yellow" },
+  { value: "#fecaca", labelKey: "opt.pink" },
+  { value: "#bfdbfe", labelKey: "opt.blue" },
+  { value: "#bbf7d0", labelKey: "opt.green" },
+  { value: "#e9d5ff", labelKey: "opt.purple" },
+  { value: "#fed7aa", labelKey: "opt.orange" },
 ];
 
-const TEXT_FONT_OPTIONS: { value: string; label: string }[] = [
-  { value: DEFAULT_TEXT_FONT, label: "DM Sans" },
-  { value: "Georgia, serif", label: "Georgia" },
-  { value: "ui-monospace, monospace", label: "Monospace" },
-  { value: "system-ui, sans-serif", label: "System UI" },
-  { value: "Baskerville, 'Times New Roman', serif", label: "Baskerville" },
+const TEXT_FONT_META: { value: string; labelKey: MessageKey }[] = [
+  { value: DEFAULT_TEXT_FONT, labelKey: "opt.dmSans" },
+  { value: "Georgia, serif", labelKey: "opt.georgia" },
+  { value: "ui-monospace, monospace", labelKey: "opt.monospace" },
+  { value: "system-ui, sans-serif", labelKey: "opt.systemUi" },
+  {
+    value: "Baskerville, 'Times New Roman', serif",
+    labelKey: "opt.baskerville",
+  },
 ];
 
 const TEXT_SIZES = [12, 14, 16, 18, 20, 24, 28, 32, 40, 48] as const;
 
-const TEXT_COLOR_OPTIONS: { value: string; label: string }[] = [
-  { value: "#e8eef7", label: "Light" },
-  { value: "#111827", label: "Dark" },
-  { value: "#5b8cff", label: "Blue" },
-  { value: "#f87171", label: "Red" },
-  { value: "#86efac", label: "Green" },
-  { value: "#fef08a", label: "Yellow" },
-  { value: "#e9d5ff", label: "Lilac" },
+const TEXT_COLOR_META: { value: string; labelKey: MessageKey }[] = [
+  { value: "#e8eef7", labelKey: "opt.light" },
+  { value: "#111827", labelKey: "opt.dark" },
+  { value: "#5b8cff", labelKey: "opt.blue" },
+  { value: "#f87171", labelKey: "opt.red" },
+  { value: "#86efac", labelKey: "opt.green" },
+  { value: "#fef08a", labelKey: "opt.yellow" },
+  { value: "#e9d5ff", labelKey: "opt.lilac" },
 ];
 
-const TEXT_PLACEMENT_H_OPTIONS: { value: TextPlacementH; label: string }[] = [
-  { value: "left", label: "Left" },
-  { value: "center", label: "Center" },
-  { value: "right", label: "Right" },
-];
+const TEXT_PLACEMENT_H_META: { value: TextPlacementH; labelKey: MessageKey }[] =
+  [
+    { value: "left", labelKey: "opt.placementLeft" },
+    { value: "center", labelKey: "opt.placementCenter" },
+    { value: "right", labelKey: "opt.placementRight" },
+  ];
 
-const TEXT_PLACEMENT_V_OPTIONS: { value: TextPlacementV; label: string }[] = [
-  { value: "top", label: "Top" },
-  { value: "middle", label: "Middle" },
-  { value: "bottom", label: "Bottom" },
+const TEXT_PLACEMENT_V_META: { value: TextPlacementV; labelKey: MessageKey }[] =
+  [
+    { value: "top", labelKey: "opt.placementTop" },
+    { value: "middle", labelKey: "opt.placementMiddle" },
+    { value: "bottom", labelKey: "opt.placementBottom" },
+  ];
+
+const TOOL_DOCK_DEFS: {
+  id: ToolKind;
+  labelKey: MessageKey;
+  hintKey: MessageKey;
+}[] = [
+  { id: "select", labelKey: "tool.select", hintKey: "tool.hintSelect" },
+  { id: "postit", labelKey: "tool.postit", hintKey: "tool.hintPostit" },
+  { id: "rect", labelKey: "tool.rect", hintKey: "tool.hintRect" },
+  { id: "text", labelKey: "tool.text", hintKey: "tool.hintText" },
+  { id: "pen", labelKey: "tool.pen", hintKey: "tool.hintPen" },
 ];
 
 function flexJustifyForPlacementV(v: TextPlacementV): CSSProperties["justifyContent"] {
@@ -414,6 +430,43 @@ export function WhiteboardCanvas({
     canUndo,
     canRedo,
   } = useBoardWs(boardId, displayName);
+  const { t } = useI18n();
+
+  const postitColorOptions = useMemo(
+    () =>
+      POSTIT_COLOR_META.map((o) => ({
+        value: o.value,
+        label: t(o.labelKey),
+      })),
+    [t],
+  );
+  const textFontOptions = useMemo(
+    () =>
+      TEXT_FONT_META.map((o) => ({ value: o.value, label: t(o.labelKey) })),
+    [t],
+  );
+  const textColorOptions = useMemo(
+    () =>
+      TEXT_COLOR_META.map((o) => ({ value: o.value, label: t(o.labelKey) })),
+    [t],
+  );
+  const textPlacementHOptions = useMemo(
+    () =>
+      TEXT_PLACEMENT_H_META.map((o) => ({
+        value: o.value,
+        label: t(o.labelKey),
+      })),
+    [t],
+  );
+  const textPlacementVOptions = useMemo(
+    () =>
+      TEXT_PLACEMENT_V_META.map((o) => ({
+        value: o.value,
+        label: t(o.labelKey),
+      })),
+    [t],
+  );
+
   const elementsRef = useRef(elements);
   elementsRef.current = elements;
 
@@ -439,7 +492,7 @@ export function WhiteboardCanvas({
 
   const [tool, setTool] = useState<ToolKind>("select");
   const [rectRounded, setRectRounded] = useState(true);
-  const [postitColor, setPostitColor] = useState(POSTIT_COLOR_OPTIONS[0]!.value);
+  const [postitColor, setPostitColor] = useState(POSTIT_COLOR_META[0]!.value);
   const [textFont, setTextFont] = useState(DEFAULT_TEXT_FONT);
   const [textSize, setTextSize] = useState(20);
   const [textColor, setTextColor] = useState("#e8eef7");
@@ -1338,7 +1391,7 @@ export function WhiteboardCanvas({
           w: 180,
           h: 140,
           z,
-          text: "Note",
+          text: t("defaults.note"),
           color: postitColor,
           fontSize: textSize,
           fontFamily: textFont,
@@ -1362,7 +1415,7 @@ export function WhiteboardCanvas({
           w: 220,
           h: 48,
           z,
-          content: "Label",
+          content: t("defaults.label"),
           fontSize: textSize,
           color: textColor,
           fontFamily: textFont,
@@ -1488,49 +1541,34 @@ export function WhiteboardCanvas({
 
   return (
     <div className="boardRoot">
-      <aside className="toolDock" aria-label="Board tools">
+      <aside className="toolDock" aria-label={t("dock.boardToolsAria")}>
         <div className="toolDockSection">
-          <div className="toolDockSectionHead">Tools</div>
+          <div className="toolDockSectionHead">{t("dock.tools")}</div>
           <div className="toolDockSectionBody">
-            {(
-              [
-                ["select", "Select"],
-                ["postit", "Post-it"],
-                ["rect", "Rectangle"],
-                ["text", "Text"],
-                ["pen", "Pen"],
-              ] as const
-            ).map(([k, label]) => (
+            {TOOL_DOCK_DEFS.map(({ id, labelKey, hintKey }) => (
               <button
-                key={k}
+                key={id}
                 type="button"
-                className={"toolBtn" + (tool === k ? " active" : "")}
-                title={
-                  k === "select"
-                    ? "Select (V or 1). Shift/⌘/Ctrl+click: multi-select. Space+drag: pan. ⌫/Del: delete. ⌘C/⌘V: copy/paste. Esc: select tool."
-                    : k === "postit"
-                      ? "Post-it (N or 2). Click empty canvas to add. Edge hover selects like Select tool."
-                      : k === "rect"
-                        ? "Rectangle (R or 3). Click empty canvas to add. Edge hover selects like Select tool."
-                        : k === "text"
-                          ? "Text (T or 4). Click empty canvas to add. Edge hover selects like Select tool."
-                          : "Pen (P or 5). Draw on empty canvas. Edge hover selects like Select tool."
-                }
-                onClick={() => setTool(k)}
+                className={"toolBtn" + (tool === id ? " active" : "")}
+                title={t(hintKey)}
+                onClick={() => setTool(id)}
               >
-                {label}
+                {t(labelKey)}
               </button>
             ))}
           </div>
         </div>
+        <div className="toolDockSection toolDockLang">
+          <LanguageSwitcher compact />
+        </div>
         <div className="toolDockSection toolDockHistory">
-          <div className="toolDockSectionHead">History</div>
+          <div className="toolDockSectionHead">{t("dock.history")}</div>
           <div className="toolDockSectionBody toolDockHistoryButtons">
             <button
               type="button"
               className="toolBtn toolBtnIcon"
-              title="Undo — ⌘Z / Ctrl+Z"
-              aria-label="Undo"
+              title={t("history.undoTitle")}
+              aria-label={t("history.undo")}
               onClick={undo}
               disabled={!canUndo || !connected}
             >
@@ -1539,8 +1577,8 @@ export function WhiteboardCanvas({
             <button
               type="button"
               className="toolBtn toolBtnIcon"
-              title="Redo — ⌘⇧Z / Ctrl+⇧Z / Ctrl+Y"
-              aria-label="Redo"
+              title={t("history.redoTitle")}
+              aria-label={t("history.redo")}
               onClick={redo}
               disabled={!canRedo || !connected}
             >
@@ -1554,7 +1592,7 @@ export function WhiteboardCanvas({
           ref={attrBarRef}
           className="attributesBar"
           role="toolbar"
-          aria-label="Appearance and layer"
+          aria-label={t("dock.attrsAria")}
           style={{
             left: attrBarStyle.left,
             top: attrBarStyle.top,
@@ -1567,19 +1605,19 @@ export function WhiteboardCanvas({
               showTypoToolbar ||
               showLinkRow) && (
               <div className="toolbarSection">
-                <div className="toolbarSectionHead">Appearance</div>
+                <div className="toolbarSectionHead">{t("dock.appearance")}</div>
                 <div className="toolbarSectionBody">
                   {showRectCorners && (
                     <div className="toolGroup">
                       <label className="toolbarLabel">
-                        Rect corners
+                        {t("rect.corners")}
                         <button
                           type="button"
                           className={"toolBtn" + (rectRounded ? " active" : "")}
                           onClick={toggleRectRounded}
-                          title="Rounded corners for new rectangles and selected rects (O)"
+                          title={t("rect.roundedTitle")}
                         >
-                          Rounded
+                          {t("rect.rounded")}
                         </button>
                       </label>
                     </div>
@@ -1587,7 +1625,7 @@ export function WhiteboardCanvas({
               {showStickyColor && (
               <div className="toolGroup">
                 <label className="toolbarLabel">
-                  Sticky color
+                  {t("sticky.color")}
                   <select
                     className="toolbarSelect"
                     value={postitColor}
@@ -1603,7 +1641,7 @@ export function WhiteboardCanvas({
                       }
                     }}
                   >
-                    {POSTIT_COLOR_OPTIONS.map((o) => (
+                    {postitColorOptions.map((o) => (
                       <option key={o.value} value={o.value}>
                         {o.label}
                       </option>
@@ -1616,7 +1654,7 @@ export function WhiteboardCanvas({
               <>
               <div className="toolGroup">
                 <label className="toolbarLabel">
-                  Font
+                  {t("typo.font")}
                   <select
                     className="toolbarSelect"
                     value={textFont}
@@ -1641,10 +1679,10 @@ export function WhiteboardCanvas({
                       }
                     }}
                   >
-                    {!TEXT_FONT_OPTIONS.some((o) => o.value === textFont) && (
-                      <option value={textFont}>Current</option>
+                    {!TEXT_FONT_META.some((o) => o.value === textFont) && (
+                      <option value={textFont}>{t("typo.current")}</option>
                     )}
-                    {TEXT_FONT_OPTIONS.map((o) => (
+                    {textFontOptions.map((o) => (
                       <option key={o.value} value={o.value}>
                         {o.label}
                       </option>
@@ -1652,7 +1690,7 @@ export function WhiteboardCanvas({
                   </select>
                 </label>
                 <label className="toolbarLabel">
-                  Size
+                  {t("typo.size")}
                   <select
                     className="toolbarSelect toolbarSelectNarrow"
                     value={textSize}
@@ -1685,7 +1723,7 @@ export function WhiteboardCanvas({
                   </select>
                 </label>
                 <label className="toolbarLabel">
-                  Text color
+                  {t("typo.textColor")}
                   <select
                     className="toolbarSelect"
                     value={textColor}
@@ -1717,10 +1755,10 @@ export function WhiteboardCanvas({
                       }
                     }}
                   >
-                    {!TEXT_COLOR_OPTIONS.some((o) => o.value === textColor) && (
-                      <option value={textColor}>Current</option>
+                    {!TEXT_COLOR_META.some((o) => o.value === textColor) && (
+                      <option value={textColor}>{t("typo.current")}</option>
                     )}
-                    {TEXT_COLOR_OPTIONS.map((o) => (
+                    {textColorOptions.map((o) => (
                       <option key={o.value} value={o.value}>
                         {o.label}
                       </option>
@@ -1731,8 +1769,8 @@ export function WhiteboardCanvas({
                   type="color"
                   className="toolbarColor"
                   value={/^#[0-9A-Fa-f]{6}$/.test(textColor) ? textColor : "#e8eef7"}
-                  title="Custom text color"
-                  aria-label="Custom text color"
+                  title={t("typo.customColor")}
+                  aria-label={t("typo.customColor")}
                   onPointerDown={(e) => e.stopPropagation()}
                   onChange={(e) => {
                     const v = e.target.value;
@@ -1764,7 +1802,7 @@ export function WhiteboardCanvas({
               </div>
                 <div className="toolGroup">
                   <label className="toolbarLabel">
-                    Horizontal
+                    {t("typo.horizontal")}
                     <select
                       className="toolbarSelect toolbarSelectNarrow"
                       value={textPlacementH}
@@ -1789,7 +1827,7 @@ export function WhiteboardCanvas({
                         }
                       }}
                     >
-                      {TEXT_PLACEMENT_H_OPTIONS.map((o) => (
+                      {textPlacementHOptions.map((o) => (
                         <option key={o.value} value={o.value}>
                           {o.label}
                         </option>
@@ -1797,7 +1835,7 @@ export function WhiteboardCanvas({
                     </select>
                   </label>
                   <label className="toolbarLabel">
-                    Vertical
+                    {t("typo.vertical")}
                     <select
                       className="toolbarSelect toolbarSelectNarrow"
                       value={textPlacementV}
@@ -1822,7 +1860,7 @@ export function WhiteboardCanvas({
                         }
                       }}
                     >
-                      {TEXT_PLACEMENT_V_OPTIONS.map((o) => (
+                      {textPlacementVOptions.map((o) => (
                         <option key={o.value} value={o.value}>
                           {o.label}
                         </option>
@@ -1835,11 +1873,11 @@ export function WhiteboardCanvas({
               {showLinkRow && (
                 <div className="toolGroup">
                   <label className="toolbarLabel">
-                    Open link
+                    {t("link.open")}
                     <input
                       type="url"
                       className="toolbarUrl"
-                      placeholder="https://…"
+                      placeholder={t("link.placeholder")}
                       value={linkDraft}
                       disabled={linkTargetLocked}
                       onPointerDown={(e) => e.stopPropagation()}
@@ -1874,26 +1912,26 @@ export function WhiteboardCanvas({
             )}
             {showLayerControls && (
               <div className="toolbarSection">
-                <div className="toolbarSectionHead">Layer</div>
+                <div className="toolbarSectionHead">{t("dock.layer")}</div>
                 <div className="toolbarSectionBody">
                   <div className="toolGroup">
                     <button
                       type="button"
                       className="toolBtn"
-                      title="Bring forward — ⌘] / Ctrl+]"
+                      title={t("layer.forwardTitle")}
                       onClick={bringForward}
                       disabled={selectedIds.length === 0 || selectionHasLocked}
                     >
-                      Forward
+                      {t("layer.forward")}
                     </button>
                     <button
                       type="button"
                       className="toolBtn"
-                      title="Send backward — ⌘[ / Ctrl+["
+                      title={t("layer.backwardTitle")}
                       onClick={sendBackward}
                       disabled={selectedIds.length === 0 || selectionHasLocked}
                     >
-                      Back
+                      {t("layer.backward")}
                     </button>
                   </div>
                 </div>
@@ -1910,7 +1948,7 @@ export function WhiteboardCanvas({
           (isCreationTool(tool) ? " viewportCreationTool" : "")
         }
         role="region"
-        aria-label="Whiteboard canvas"
+        aria-label={t("canvas.aria")}
         tabIndex={-1}
         onWheel={onWheel}
         onPointerDown={onViewportDown}
@@ -1920,11 +1958,11 @@ export function WhiteboardCanvas({
         <button
           type="button"
           className="toolBtn viewportCopyLink"
-          title="Copy board URL — ⌘⇧L / Ctrl+⇧L"
+          title={t("canvas.copyLinkTitle")}
           onClick={copyLink}
           onPointerDown={(e) => e.stopPropagation()}
         >
-          Copy link
+          {t("canvas.copyLink")}
         </button>
         <div
           className="world"
@@ -1993,13 +2031,15 @@ export function WhiteboardCanvas({
       </div>
       <div className="boardStatus" aria-live="polite">
         <span className={connected ? "boardStatusPiece boardStatusLive" : "boardStatusPiece"}>
-          {connected ? "Live" : "Connecting…"}
+          {connected ? t("board.live") : t("board.connecting")}
         </span>
         <span className="boardStatusSep" aria-hidden="true">
           ·
         </span>
         <span className="boardStatusPiece" title={boardId}>
-          board {boardId.length > 14 ? `${boardId.slice(0, 12)}…` : boardId}
+          {t("board.idLine", {
+            id: boardId.length > 14 ? `${boardId.slice(0, 12)}…` : boardId,
+          })}
         </span>
         <span className="boardStatusSep" aria-hidden="true">
           ·
@@ -2008,7 +2048,9 @@ export function WhiteboardCanvas({
         <span className="boardStatusSep" aria-hidden="true">
           ·
         </span>
-        <span className="boardStatusPiece boardStatusRev">rev {revision}</span>
+        <span className="boardStatusPiece boardStatusRev">
+          {t("board.revLine", { rev: revision })}
+        </span>
       </div>
     </div>
   );
@@ -2031,6 +2073,7 @@ function BoardItem({
   queueTextPatch: (id: string, patch: Partial<BoardElement>) => void;
   onLockToggle: (id: string) => void;
 }) {
+  const { t } = useI18n();
   const [postitText, setPostitText] = useState(() =>
     el.type === "postit" ? el.text : "",
   );
@@ -2223,7 +2266,7 @@ function BoardItem({
             }}
           />
         ) : (
-          <span className="elImageBad">Invalid image</span>
+          <span className="elImageBad">{t("image.invalid")}</span>
         )}
         {href && <ItemLinkAnchor href={href} />}
         <ElementLockChip elementId={el.id} locked={locked} onToggle={onLockToggle} />

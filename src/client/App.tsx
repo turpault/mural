@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { STORAGE_NAME_KEY, sanitizeBoardId } from "../shared/protocol";
 import { WhiteboardCanvas } from "./components/WhiteboardCanvas";
+import { LanguageSwitcher, useI18n } from "./i18n";
 
 function boardIdFromPath(): string | null {
   const m = location.pathname.match(/^\/board\/([^/]+)/);
@@ -8,11 +9,15 @@ function boardIdFromPath(): string | null {
 }
 
 function Home() {
+  const { t } = useI18n();
   return (
     <div className="home">
       <div className="homeCard">
-        <h1>Collab whiteboard</h1>
-        <p className="muted">Open a board, share the URL — no login.</p>
+        <div className="homeCardLangRow">
+          <LanguageSwitcher />
+        </div>
+        <h1>{t("home.title")}</h1>
+        <p className="muted">{t("home.subtitle")}</p>
         <button
           type="button"
           className="btn primary"
@@ -20,7 +25,7 @@ function Home() {
             location.href = `/board/${crypto.randomUUID()}`;
           }}
         >
-          New board
+          {t("home.newBoard")}
         </button>
       </div>
     </div>
@@ -32,29 +37,33 @@ function NameGate({
 }: {
   onDone: (name: string) => void;
 }) {
+  const { t } = useI18n();
   const [draft, setDraft] = useState(() => localStorage.getItem(STORAGE_NAME_KEY) ?? "");
   return (
     <div className="home">
       <div className="homeCard">
-        <h2>Your name</h2>
-        <p className="muted">Shown to collaborators near live cursors.</p>
+        <div className="homeCardLangRow">
+          <LanguageSwitcher />
+        </div>
+        <h2>{t("name.title")}</h2>
+        <p className="muted">{t("name.subtitle")}</p>
         <input
           className="input"
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
-          placeholder="e.g. Alex"
+          placeholder={t("name.placeholder")}
           autoFocus
         />
         <button
           type="button"
           className="btn primary"
           onClick={() => {
-            const n = draft.trim() || "Anonymous";
+            const n = draft.trim() || t("name.anonymous");
             localStorage.setItem(STORAGE_NAME_KEY, n);
             onDone(n);
           }}
         >
-          Continue
+          {t("name.continue")}
         </button>
       </div>
     </div>

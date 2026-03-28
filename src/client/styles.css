@@ -39,6 +39,50 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
   box-shadow: 0 24px 80px rgba(0, 0, 0, 0.45);
 }
 
+.homeCardLangRow {
+  display: flex;
+  justify-content: flex-end;
+  width: 100%;
+  margin: -6px 0 2px;
+}
+
+.langSwitcher {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 4px;
+  align-items: flex-start;
+}
+
+.langSwitcherLabel {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.langSwitcherSelect {
+  font: inherit;
+  font-size: 13px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: #0f1419;
+  color: var(--text);
+  min-width: 8rem;
+  cursor: pointer;
+}
+
+.toolDockLang .langSwitcher {
+  width: 100%;
+  align-items: stretch;
+}
+
+.toolDockLang .langSwitcherSelect {
+  width: 100%;
+  min-width: 0;
+}
+
 .muted { color: var(--muted); margin: 0; line-height: 1.5; }
 h1, h2 { margin: 0; font-weight: 700; letter-spacing: -0.02em; }
 

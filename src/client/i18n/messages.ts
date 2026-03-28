@@ -1,0 +1,256 @@
+export type Locale = "en" | "fr";
+
+export const LOCALES: Locale[] = ["en", "fr"];
+
+export const LOCALE_STORAGE_KEY = "planner-locale";
+
+export const EN_MESSAGES = {
+  "doc.title": "Collab Whiteboard",
+
+  "home.title": "Collab whiteboard",
+  "home.subtitle": "Open a board, share the URL — no login.",
+  "home.newBoard": "New board",
+
+  "name.title": "Your name",
+  "name.subtitle": "Shown to collaborators near live cursors.",
+  "name.placeholder": "e.g. Alex",
+  "name.continue": "Continue",
+  "name.anonymous": "Anonymous",
+
+  "lang.label": "Language",
+  "lang.en": "English",
+  "lang.fr": "Français",
+
+  "board.live": "Live",
+  "board.connecting": "Connecting…",
+  "board.idLine": "board {id}",
+  "board.revLine": "rev {rev}",
+
+  "dock.tools": "Tools",
+  "dock.history": "History",
+  "dock.appearance": "Appearance",
+  "dock.layer": "Layer",
+  "dock.boardToolsAria": "Board tools",
+  "dock.attrsAria": "Appearance and layer",
+
+  "tool.select": "Select",
+  "tool.postit": "Post-it",
+  "tool.rect": "Rectangle",
+  "tool.text": "Text",
+  "tool.pen": "Pen",
+  "tool.hintSelect":
+    "Select (V or 1). Shift/⌘/Ctrl+click: multi-select. Space+drag: pan. ⌫/Del: delete. ⌘C/⌘V: copy/paste. Esc: select tool.",
+  "tool.hintPostit":
+    "Post-it (N or 2). Click empty canvas to add. Edge hover selects like Select tool.",
+  "tool.hintRect":
+    "Rectangle (R or 3). Click empty canvas to add. Edge hover selects like Select tool.",
+  "tool.hintText":
+    "Text (T or 4). Click empty canvas to add. Edge hover selects like Select tool.",
+  "tool.hintPen":
+    "Pen (P or 5). Draw on empty canvas. Edge hover selects like Select tool.",
+
+  "history.undo": "Undo",
+  "history.undoTitle": "Undo — ⌘Z / Ctrl+Z",
+  "history.redo": "Redo",
+  "history.redoTitle": "Redo — ⌘⇧Z / Ctrl+⇧Z / Ctrl+Y",
+
+  "rect.corners": "Rect corners",
+  "rect.rounded": "Rounded",
+  "rect.roundedTitle":
+    "Rounded corners for new rectangles and selected rects (O)",
+
+  "sticky.color": "Sticky color",
+
+  "typo.font": "Font",
+  "typo.size": "Size",
+  "typo.textColor": "Text color",
+  "typo.customColor": "Custom text color",
+  "typo.horizontal": "Horizontal",
+  "typo.vertical": "Vertical",
+  "typo.current": "Current",
+
+  "link.open": "Open link",
+  "link.openTitle": "Open link",
+  "link.openAria": "Open link",
+  "link.placeholder": "https://…",
+
+  "layer.forward": "Forward",
+  "layer.backward": "Back",
+  "layer.forwardTitle": "Bring forward — ⌘] / Ctrl+]",
+  "layer.backwardTitle": "Send backward — ⌘[ / Ctrl+[",
+
+  "canvas.aria": "Whiteboard canvas",
+  "canvas.copyLink": "Copy link",
+  "canvas.copyLinkTitle": "Copy board URL — ⌘⇧L / Ctrl+⇧L",
+
+  "lock.unlockTitle": "Unlock — move, resize, and edit",
+  "lock.lockTitle": "Lock — prevent move, resize, and edit",
+  "lock.unlockAria": "Unlock item",
+  "lock.lockAria": "Lock item",
+
+  "image.invalid": "Invalid image",
+
+  "defaults.note": "Note",
+  "defaults.label": "Label",
+
+  "opt.yellow": "Yellow",
+  "opt.pink": "Pink",
+  "opt.blue": "Blue",
+  "opt.green": "Green",
+  "opt.purple": "Purple",
+  "opt.orange": "Orange",
+  "opt.dmSans": "DM Sans",
+  "opt.georgia": "Georgia",
+  "opt.monospace": "Monospace",
+  "opt.systemUi": "System UI",
+  "opt.baskerville": "Baskerville",
+  "opt.light": "Light",
+  "opt.dark": "Dark",
+  "opt.red": "Red",
+  "opt.lilac": "Lilac",
+  "opt.placementLeft": "Left",
+  "opt.placementCenter": "Center",
+  "opt.placementRight": "Right",
+  "opt.placementTop": "Top",
+  "opt.placementMiddle": "Middle",
+  "opt.placementBottom": "Bottom",
+} as const;
+
+export type MessageKey = keyof typeof EN_MESSAGES;
+
+export const FR_MESSAGES: Record<MessageKey, string> = {
+  "doc.title": "Tableau blanc collaboratif",
+
+  "home.title": "Tableau blanc collaboratif",
+  "home.subtitle": "Ouvrez un tableau, partagez l’URL — sans compte.",
+  "home.newBoard": "Nouveau tableau",
+
+  "name.title": "Votre nom",
+  "name.subtitle": "Visible des collaborateurs près des curseurs.",
+  "name.placeholder": "ex. Alex",
+  "name.continue": "Continuer",
+  "name.anonymous": "Anonyme",
+
+  "lang.label": "Langue",
+  "lang.en": "English",
+  "lang.fr": "Français",
+
+  "board.live": "En direct",
+  "board.connecting": "Connexion…",
+  "board.idLine": "tableau {id}",
+  "board.revLine": "rév. {rev}",
+
+  "dock.tools": "Outils",
+  "dock.history": "Historique",
+  "dock.appearance": "Apparence",
+  "dock.layer": "Calque",
+  "dock.boardToolsAria": "Outils du tableau",
+  "dock.attrsAria": "Apparence et calque",
+
+  "tool.select": "Sélection",
+  "tool.postit": "Post-it",
+  "tool.rect": "Rectangle",
+  "tool.text": "Texte",
+  "tool.pen": "Stylo",
+  "tool.hintSelect":
+    "Sélection (V ou 1). Maj/⌘/Ctrl+clic : multi-sélection. Espace+glisser : panoramique. ⌫/Suppr : supprimer. ⌘C/⌘V : copier/coller. Échap : outil sélection.",
+  "tool.hintPostit":
+    "Post-it (N ou 2). Clic sur le vide pour ajouter. Au bord : sélection comme l’outil Sélection.",
+  "tool.hintRect":
+    "Rectangle (R ou 3). Clic sur le vide pour ajouter. Au bord : sélection comme l’outil Sélection.",
+  "tool.hintText":
+    "Texte (T ou 4). Clic sur le vide pour ajouter. Au bord : sélection comme l’outil Sélection.",
+  "tool.hintPen":
+    "Stylo (P ou 5). Dessiner sur le vide. Au bord : sélection comme l’outil Sélection.",
+
+  "history.undo": "Annuler",
+  "history.undoTitle": "Annuler — ⌘Z / Ctrl+Z",
+  "history.redo": "Rétablir",
+  "history.redoTitle": "Rétablir — ⌘⇧Z / Ctrl+⇧Z / Ctrl+Y",
+
+  "rect.corners": "Coins du rectangle",
+  "rect.rounded": "Arrondis",
+  "rect.roundedTitle":
+    "Coins arrondis pour les nouveaux rectangles et les rectangles sélectionnés (O)",
+
+  "sticky.color": "Couleur du post-it",
+
+  "typo.font": "Police",
+  "typo.size": "Taille",
+  "typo.textColor": "Couleur du texte",
+  "typo.customColor": "Couleur du texte personnalisée",
+  "typo.horizontal": "Horizontal",
+  "typo.vertical": "Vertical",
+  "typo.current": "Actuel",
+
+  "link.open": "Ouvrir le lien",
+  "link.openTitle": "Ouvrir le lien",
+  "link.openAria": "Ouvrir le lien",
+  "link.placeholder": "https://…",
+
+  "layer.forward": "Devant",
+  "layer.backward": "Derrière",
+  "layer.forwardTitle": "Mettre au premier plan — ⌘] / Ctrl+]",
+  "layer.backwardTitle": "Mettre en arrière-plan — ⌘[ / Ctrl+[",
+
+  "canvas.aria": "Toile du tableau blanc",
+  "canvas.copyLink": "Copier le lien",
+  "canvas.copyLinkTitle": "Copier l’URL du tableau — ⌘⇧L / Ctrl+⇧L",
+
+  "lock.unlockTitle": "Déverrouiller — déplacer, redimensionner et modifier",
+  "lock.lockTitle": "Verrouiller — empêcher déplacement, redimensionnement et modification",
+  "lock.unlockAria": "Déverrouiller l’élément",
+  "lock.lockAria": "Verrouiller l’élément",
+
+  "image.invalid": "Image invalide",
+
+  "defaults.note": "Note",
+  "defaults.label": "Étiquette",
+
+  "opt.yellow": "Jaune",
+  "opt.pink": "Rose",
+  "opt.blue": "Bleu",
+  "opt.green": "Vert",
+  "opt.purple": "Violet",
+  "opt.orange": "Orange",
+  "opt.dmSans": "DM Sans",
+  "opt.georgia": "Georgia",
+  "opt.monospace": "Chasse fixe",
+  "opt.systemUi": "Interface système",
+  "opt.baskerville": "Baskerville",
+  "opt.light": "Clair",
+  "opt.dark": "Foncé",
+  "opt.red": "Rouge",
+  "opt.lilac": "Lilas",
+  "opt.placementLeft": "Gauche",
+  "opt.placementCenter": "Centre",
+  "opt.placementRight": "Droite",
+  "opt.placementTop": "Haut",
+  "opt.placementMiddle": "Milieu",
+  "opt.placementBottom": "Bas",
+};
+
+export function pickMessages(locale: Locale) {
+  return locale === "fr" ? FR_MESSAGES : EN_MESSAGES;
+}
+
+export function translate(
+  locale: Locale,
+  key: MessageKey,
+  params?: Record<string, string | number>,
+): string {
+  const table = pickMessages(locale);
+  let s = table[key];
+  if (params) {
+    for (const [k, v] of Object.entries(params)) {
+      s = s.replaceAll(`{${k}}`, String(v));
+    }
+  }
+  return s;
+}
+
+export function detectLocaleFromNavigator(): Locale {
+  if (typeof navigator === "undefined") return "en";
+  const n = navigator.language.toLowerCase();
+  return n.startsWith("fr") ? "fr" : "en";
+}
