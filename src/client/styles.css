@@ -68,16 +68,31 @@ h1, h2 { margin: 0; font-weight: 700; letter-spacing: -0.02em; }
   color: #fff;
 }
 
-.boardRoot { height: 100%; display: flex; flex-direction: column; }
+.boardRoot {
+  height: 100%;
+  position: relative;
+}
 
 .topBar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 40;
   display: flex;
   align-items: center;
   gap: 10px;
   padding: 10px 12px;
-  border-bottom: 1px solid var(--border);
-  background: var(--panel);
+  border-bottom: 1px solid rgba(45, 58, 79, 0.5);
+  background: rgba(26, 35, 50, 0.58);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
   flex-wrap: wrap;
+  pointer-events: none;
+}
+
+.topBar * {
+  pointer-events: auto;
 }
 
 .badge {
@@ -264,11 +279,12 @@ h1, h2 { margin: 0; font-weight: 700; letter-spacing: -0.02em; }
 }
 
 .viewport {
-  flex: 1;
-  position: relative;
+  position: absolute;
+  inset: 0;
   overflow: hidden;
   background: #0b0f14;
   cursor: default;
+  z-index: 0;
 }
 .viewport.viewportCreationTool {
   cursor: crosshair;
