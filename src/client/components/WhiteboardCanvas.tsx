@@ -3501,7 +3501,9 @@ function BoardItem({
           }}
         />
         {linkHref && <ItemLinkAnchor href={linkHref} />}
-        <ElementLockChip elementId={el.id} locked={locked} onToggle={onLockToggle} />
+        {locked && (
+          <ElementLockChip elementId={el.id} locked onToggle={onLockToggle} />
+        )}
       </div>
     );
   }
@@ -3563,7 +3565,9 @@ function BoardItem({
           }}
         />
         {linkHref && <ItemLinkAnchor href={linkHref} />}
-        <ElementLockChip elementId={el.id} locked={locked} onToggle={onLockToggle} />
+        {locked && (
+          <ElementLockChip elementId={el.id} locked onToggle={onLockToggle} />
+        )}
       </div>
     );
   }
@@ -3600,7 +3604,9 @@ function BoardItem({
           <span className="elImageBad">{t("image.invalid")}</span>
         )}
         {href && <ItemLinkAnchor href={href} />}
-        <ElementLockChip elementId={el.id} locked={locked} onToggle={onLockToggle} />
+        {locked && (
+          <ElementLockChip elementId={el.id} locked onToggle={onLockToggle} />
+        )}
       </div>
     );
   }
@@ -3647,7 +3653,9 @@ function BoardItem({
             if (!locked && tool !== "select") e.stopPropagation();
           }}
         />
-        <ElementLockChip elementId={el.id} locked={locked} onToggle={onLockToggle} />
+        {locked && (
+          <ElementLockChip elementId={el.id} locked onToggle={onLockToggle} />
+        )}
       </div>
     );
   }
@@ -3675,7 +3683,9 @@ function BoardItem({
             points={pts}
           />
         </svg>
-        <ElementLockChip elementId={el.id} locked={locked} onToggle={onLockToggle} />
+        {locked && (
+          <ElementLockChip elementId={el.id} locked onToggle={onLockToggle} />
+        )}
       </div>
     );
   }
