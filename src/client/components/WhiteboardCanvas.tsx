@@ -6,6 +6,17 @@ import { useBoardWs } from "../useBoardWs";
 type View = { x: number; y: number; scale: number };
 type Handle = "nw" | "n" | "ne" | "e" | "se" | "s" | "sw" | "w";
 
+const CURSOR_BY_HANDLE: Record<Handle, string> = {
+  nw: "nwse-resize",
+  n: "ns-resize",
+  ne: "nesw-resize",
+  e: "ew-resize",
+  se: "nwse-resize",
+  s: "ns-resize",
+  sw: "nesw-resize",
+  w: "ew-resize",
+};
+
 const MIN_SIZE = 28;
 const POSTIT_COLORS = ["#fef08a", "#fecaca", "#bfdbfe", "#bbf7d0", "#e9d5ff"];
 
@@ -602,7 +613,7 @@ export function WhiteboardCanvas({
                         style={{
                           ...handleStyle(h),
                           pointerEvents: "auto",
-                          cursor: `${h}-resize`,
+                          cursor: CURSOR_BY_HANDLE[h],
                         }}
                         onPointerDown={(e) => onHandleDown(e, disp, h)}
                       />
