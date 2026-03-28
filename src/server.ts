@@ -7,6 +7,7 @@ import {
   loadBackupFile,
   loadBoard,
   scheduleSave,
+  writeBoardFile,
   writeRevisionBackup,
   type PersistedBoard,
 } from "./server/persistence";
@@ -124,6 +125,24 @@ const server = Bun.serve<SocketData>({
         ok: true,
         revision: newState.revision,
       });
+    }
+
+    const dupM = url.pathname.match(/^\/api\/boards\/([^/]+)\/duplicate\/?$/);
+    if (dupM && req.method === "POST") {
+      const sourceId = sanitizeBoardId(dupM[1]);
+      if (!sourceId) return new Response("Invalid board", { status: 400 });
+      const state = await getBoardState(sourceId);
+      const newBoardId = crypto.randomUUID();
+      if (!sanitizeBoardId(newBoardId)) {
+        return new Response("Could not allocate id", { status: 500 });
+      }
+      const copy: PersistedBoard = {
+        revision: state.revision,
+        elements: structuredClone(state.elements),
+      };
+      boards.set(newBoardId, copy);
+      await writeBoardFile(newBoardId, copy);
+      return Response.json({ newBoardId });
     }
 
     if (url.pathname === "/ws") {

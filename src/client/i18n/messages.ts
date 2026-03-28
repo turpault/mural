@@ -68,6 +68,11 @@ export const EN_MESSAGES = {
   "backup.promoteFailed": "Could not restore this backup. Try again.",
   "backup.promoting": "Restoring…",
   "backup.statusReadOnly": "Read-only backup",
+  "backup.duplicateBoard": "Duplicate board",
+  "backup.duplicateBoardTitle":
+    "Create a new board with the same content (new URL / ID)",
+  "backup.duplicateFailed": "Could not duplicate the board. Try again.",
+  "backup.duplicating": "Duplicating…",
   "dock.dragHandleAria": "Drag to move tools palette",
   "dock.dockTitle": "Dock tools to the left edge",
 
@@ -255,6 +260,11 @@ export const FR_MESSAGES: Record<MessageKey, string> = {
   "backup.promoteFailed": "Échec de la restauration. Réessayez.",
   "backup.promoting": "Restauration…",
   "backup.statusReadOnly": "Sauvegarde (lecture seule)",
+  "backup.duplicateBoard": "Dupliquer le tableau",
+  "backup.duplicateBoardTitle":
+    "Créer un nouveau tableau avec le même contenu (nouvelle URL / ID)",
+  "backup.duplicateFailed": "Impossible de dupliquer le tableau. Réessayez.",
+  "backup.duplicating": "Duplication…",
   "dock.dragHandleAria": "Glisser pour déplacer la palette d’outils",
   "dock.dockTitle": "Ancrer les outils à gauche",
 

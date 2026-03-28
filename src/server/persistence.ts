@@ -130,6 +130,11 @@ async function flushBoard(boardId: string, state: PersistedBoard) {
   await rename(tmp, p);
 }
 
+/** Immediate write (e.g. new board from duplicate); bypasses debounced save queue. */
+export async function writeBoardFile(boardId: string, state: PersistedBoard) {
+  await flushBoard(boardId, state);
+}
+
 export async function flushAllPending() {
   for (const [id, t] of [...timers]) {
     clearTimeout(t);

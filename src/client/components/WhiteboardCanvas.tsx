@@ -1045,6 +1045,7 @@ export function WhiteboardCanvas({
     "idle" | "loading" | "error"
   >("idle");
   const [promoteBusy, setPromoteBusy] = useState(false);
+  const [duplicateBusy, setDuplicateBusy] = useState(false);
 
   useEffect(() => {
     if (!backupPickerOpen || readOnly) return;
@@ -1068,6 +1069,26 @@ export function WhiteboardCanvas({
       cancelled = true;
     };
   }, [backupPickerOpen, boardId, readOnly]);
+
+  const duplicateBoard = useCallback(async () => {
+    if (readOnly || duplicateBusy) return;
+    setDuplicateBusy(true);
+    try {
+      const r = await fetch(
+        `/api/boards/${encodeURIComponent(boardId)}/duplicate`,
+        { method: "POST" },
+      );
+      if (!r.ok) throw new Error(String(r.status));
+      const data = (await r.json()) as { newBoardId?: string };
+      if (!data.newBoardId || typeof data.newBoardId !== "string") {
+        throw new Error("bad response");
+      }
+      location.href = `/board/${encodeURIComponent(data.newBoardId)}`;
+    } catch {
+      window.alert(t("backup.duplicateFailed"));
+      setDuplicateBusy(false);
+    }
+  }, [boardId, duplicateBusy, readOnly, t]);
 
   const promoteThisBackup = useCallback(async () => {
     if (!readOnlyBackup || promoteBusy) return;
@@ -2970,6 +2991,16 @@ export function WhiteboardCanvas({
                   onClick={() => setBackupPickerOpen(true)}
                 >
                   {t("backup.openPicker")}
+                </button>
+                <button
+                  type="button"
+                  className="toolBtn toolDockToolBtn"
+                  title={t("backup.duplicateBoardTitle")}
+                  aria-label={t("backup.duplicateBoardTitle")}
+                  disabled={!connected || duplicateBusy}
+                  onClick={() => void duplicateBoard()}
+                >
+                  {duplicateBusy ? t("backup.duplicating") : t("backup.duplicateBoard")}
                 </button>
               </div>
             </div>
