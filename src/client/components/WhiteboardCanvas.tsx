@@ -1104,8 +1104,9 @@ export function WhiteboardCanvas({
           fontSize: textSize,
           fontFamily: textFont,
           textColor: textColor,
-          textPlacementH,
-          textPlacementV,
+          /* Top-left reads correctly for a new note; toolbar may still be on text-label defaults (e.g. middle). */
+          textPlacementH: "left",
+          textPlacementV: "top",
         },
       });
       return;
