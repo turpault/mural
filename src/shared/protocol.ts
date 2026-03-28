@@ -17,6 +17,8 @@ export type RectElement = {
   w: number;
   h: number;
   z: number;
+  /** When true, cannot move, resize, or edit */
+  locked?: boolean;
   fill: string;
   stroke: string;
   strokeWidth: number;
@@ -31,6 +33,7 @@ export type PostItElement = {
   w: number;
   h: number;
   z: number;
+  locked?: boolean;
   text: string;
   color: string;
   /** http(s) URL; opens in new tab when set */
@@ -45,6 +48,7 @@ export type TextElement = {
   w: number;
   h: number;
   z: number;
+  locked?: boolean;
   content: string;
   fontSize: number;
   color: string;
@@ -60,6 +64,7 @@ export type PenElement = {
   w: number;
   h: number;
   z: number;
+  locked?: boolean;
   stroke: string;
   strokeWidth: number;
   /** Normalized points 0..1 relative to element w,h bbox */
@@ -74,6 +79,7 @@ export type ImageElement = {
   w: number;
   h: number;
   z: number;
+  locked?: boolean;
   /** data:image/…;base64,… or https URL */
   src: string;
   linkUrl?: string;

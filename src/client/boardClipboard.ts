@@ -52,6 +52,7 @@ export function validateElement(x: unknown): BoardElement | null {
   const o = x as Record<string, unknown>;
   if (typeof o.id !== "string" || typeof o.type !== "string") return null;
   if (!isNum(o.x) || !isNum(o.y) || !isNum(o.w) || !isNum(o.h) || !isNum(o.z)) return null;
+  if (o.locked !== undefined && typeof o.locked !== "boolean") return null;
 
   switch (o.type) {
     case "rect":

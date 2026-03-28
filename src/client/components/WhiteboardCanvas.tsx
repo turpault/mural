@@ -40,6 +40,10 @@ function isTextFieldTarget(target: EventTarget | null): boolean {
   return t.isContentEditable;
 }
 
+function isBoardElementLocked(el: BoardElement | undefined): boolean {
+  return !!el?.locked;
+}
+
 const POSTIT_COLOR_OPTIONS: { value: string; label: string }[] = [
   { value: "#fef08a", label: "Yellow" },
   { value: "#fecaca", label: "Pink" },
@@ -253,6 +257,27 @@ export function WhiteboardCanvas({
 
   const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);
 
+  const selectionHasLocked = useMemo(
+    () =>
+      selectedIds.some((id) => isBoardElementLocked(elements.find((e) => e.id === id))),
+    [selectedIds, elements],
+  );
+
+  const allSelectedLocked = useMemo(
+    () =>
+      selectedIds.length > 0 &&
+      selectedIds.every((id) => elements.find((e) => e.id === id)?.locked),
+    [selectedIds, elements],
+  );
+
+  const linkTargetLocked = useMemo(() => {
+    for (const id of selectedIds) {
+      const n = elements.find((e) => e.id === id);
+      if (n?.type === "postit" || n?.type === "image") return !!n.locked;
+    }
+    return false;
+  }, [selectedIds, elements]);
+
   useEffect(() => {
     for (const id of selectedIds) {
       const el = elementsRef.current.find((e) => e.id === id);
@@ -396,6 +421,8 @@ export function WhiteboardCanvas({
 
   const queueTextPatch = useCallback(
     (id: string, patch: Partial<BoardElement>) => {
+      const node = elementsRef.current.find((x) => x.id === id);
+      if (node?.locked) return;
       const t = textTimers.current;
       clearTimeout(t[id]);
       t[id] = setTimeout(() => {
@@ -437,8 +464,23 @@ export function WhiteboardCanvas({
     [],
   );
 
+  const toggleLockSelection = useCallback(() => {
+    if (selectedIds.length === 0) return;
+    const next = !allSelectedLocked;
+    for (const id of selectedIds) {
+      sendOp({ kind: "update", id, patch: { locked: next } as Partial<BoardElement> });
+    }
+  }, [selectedIds, sendOp, allSelectedLocked]);
+
   const bringForward = useCallback(() => {
     if (selectedIds.length === 0) return;
+    if (
+      selectedIds.some((id) =>
+        isBoardElementLocked(elementsRef.current.find((e) => e.id === id)),
+      )
+    ) {
+      return;
+    }
     let z = maxZOf(elementsRef.current) + 1;
     const ordered = [...elementsRef.current]
       .filter((e) => selectedIds.includes(e.id))
@@ -451,6 +493,13 @@ export function WhiteboardCanvas({
 
   const sendBackward = useCallback(() => {
     if (selectedIds.length === 0) return;
+    if (
+      selectedIds.some((id) =>
+        isBoardElementLocked(elementsRef.current.find((e) => e.id === id)),
+      )
+    ) {
+      return;
+    }
     const minZ = elementsRef.current.length
       ? Math.min(...elementsRef.current.map((x) => x.z))
       : 0;
@@ -814,6 +863,11 @@ export function WhiteboardCanvas({
     setSelectedIds(nextSel);
     if (!nextSel.includes(el.id)) return;
 
+    const anyLocked = nextSel.some((id) =>
+      isBoardElementLocked(elementsRef.current.find((x) => x.id === id)),
+    );
+    if (anyLocked) return;
+
     const vp = viewportRef.current;
     if (!vp) return;
     const rect = vp.getBoundingClientRect();
@@ -844,6 +898,7 @@ export function WhiteboardCanvas({
   };
 
   const onHandleDown = (e: React.PointerEvent, el: BoardElement, h: Handle) => {
+    if (el.locked) return;
     e.stopPropagation();
     const vp = viewportRef.current;
     if (!vp) return;
@@ -925,6 +980,21 @@ export function WhiteboardCanvas({
                   </button>
                 </label>
               </div>
+              {selectedIds.length > 0 && (
+                <div className="toolGroup">
+                  <label className="toolbarLabel">
+                    Lock
+                    <button
+                      type="button"
+                      className={"toolBtn" + (allSelectedLocked ? " active" : "")}
+                      onClick={toggleLockSelection}
+                      title="Locked items cannot be moved, resized, or edited"
+                    >
+                      {allSelectedLocked ? "Locked" : "Unlocked"}
+                    </button>
+                  </label>
+                </div>
+              )}
               <div className="toolGroup">
                 <label className="toolbarLabel">
                   Sticky color
@@ -937,7 +1007,7 @@ export function WhiteboardCanvas({
                       setPostitColor(v);
                       for (const id of selectedIds) {
                         const node = elementsRef.current.find((x) => x.id === id);
-                        if (node?.type === "postit") {
+                        if (node?.type === "postit" && !node.locked) {
                           sendOp({ kind: "update", id, patch: { color: v } });
                         }
                       }
@@ -963,7 +1033,7 @@ export function WhiteboardCanvas({
                       setTextFont(v);
                       for (const id of selectedIds) {
                         const node = elementsRef.current.find((x) => x.id === id);
-                        if (node?.type === "text") {
+                        if (node?.type === "text" && !node.locked) {
                           sendOp({
                             kind: "update",
                             id,
@@ -991,7 +1061,7 @@ export function WhiteboardCanvas({
                       setTextSize(n);
                       for (const id of selectedIds) {
                         const node = elementsRef.current.find((x) => x.id === id);
-                        if (node?.type === "text") {
+                        if (node?.type === "text" && !node.locked) {
                           sendOp({
                             kind: "update",
                             id,
@@ -1019,7 +1089,7 @@ export function WhiteboardCanvas({
                       setTextColor(v);
                       for (const id of selectedIds) {
                         const node = elementsRef.current.find((x) => x.id === id);
-                        if (node?.type === "text") {
+                        if (node?.type === "text" && !node.locked) {
                           sendOp({
                             kind: "update",
                             id,
@@ -1051,7 +1121,7 @@ export function WhiteboardCanvas({
                     setTextColor(v);
                     for (const id of selectedIds) {
                       const node = elementsRef.current.find((x) => x.id === id);
-                      if (node?.type === "text") {
+                      if (node?.type === "text" && !node.locked) {
                         sendOp({
                           kind: "update",
                           id,
@@ -1075,6 +1145,7 @@ export function WhiteboardCanvas({
                       className="toolbarUrl"
                       placeholder="https://…"
                       value={linkDraft}
+                      disabled={linkTargetLocked}
                       onPointerDown={(e) => e.stopPropagation()}
                       onChange={(e) => setLinkDraft(e.target.value)}
                       onBlur={() => {
@@ -1082,7 +1153,10 @@ export function WhiteboardCanvas({
                         const safe = safeExternalUrl(v);
                         for (const id of selectedIds) {
                           const node = elementsRef.current.find((x) => x.id === id);
-                          if (node?.type === "postit" || node?.type === "image") {
+                          if (
+                            (node?.type === "postit" || node?.type === "image") &&
+                            !node.locked
+                          ) {
                             sendOp({
                               kind: "update",
                               id,
@@ -1126,7 +1200,7 @@ export function WhiteboardCanvas({
                   className="toolBtn"
                   title="Bring forward — ⌘] / Ctrl+]"
                   onClick={bringForward}
-                  disabled={selectedIds.length === 0}
+                  disabled={selectedIds.length === 0 || selectionHasLocked}
                 >
                   Forward
                 </button>
@@ -1135,7 +1209,7 @@ export function WhiteboardCanvas({
                   className="toolBtn"
                   title="Send backward — ⌘[ / Ctrl+["
                   onClick={sendBackward}
-                  disabled={selectedIds.length === 0}
+                  disabled={selectedIds.length === 0 || selectionHasLocked}
                 >
                   Back
                 </button>
@@ -1192,7 +1266,8 @@ export function WhiteboardCanvas({
                 />
                 {selectedIds.length === 1 &&
                   selectedIds[0] === el.id &&
-                  tool === "select" && (
+                  tool === "select" &&
+                  !disp.locked && (
                   <div
                     className="el"
                     style={{
@@ -1255,6 +1330,11 @@ function BoardItem({
     if (el.type === "text") setLabel(el.content);
   }, [el.type === "text" ? el.content : null, el.id]);
 
+  const locked = !!el.locked;
+  const selectCursor = tool === "select" ? (locked ? "default" : "move") : "default";
+  const elClass = (base: string) =>
+    base + (selected ? " selected" : "") + (locked ? " locked" : "");
+
   const common = {
     left: el.x,
     top: el.y,
@@ -1266,13 +1346,13 @@ function BoardItem({
   if (el.type === "rect") {
     return (
       <div
-        className={"el" + (selected ? " selected" : "")}
+        className={elClass("el")}
         style={{
           ...common,
           background: el.fill,
           border: `${el.strokeWidth}px solid ${el.stroke}`,
           borderRadius: el.borderRadius,
-          cursor: tool === "select" ? "move" : "default",
+          cursor: selectCursor,
         }}
         onPointerDown={onBodyDown}
       />
@@ -1282,14 +1362,14 @@ function BoardItem({
   if (el.type === "postit") {
     return (
       <div
-        className={"el" + (selected ? " selected" : "")}
+        className={elClass("el")}
         style={{
           ...common,
           background: el.color,
           borderRadius: 4,
           boxShadow: "0 10px 30px rgba(0,0,0,0.35)",
           padding: 10,
-          cursor: tool === "select" ? "move" : "default",
+          cursor: selectCursor,
           display: "flex",
           flexDirection: "column",
         }}
@@ -1297,6 +1377,7 @@ function BoardItem({
       >
         <textarea
           value={postitText}
+          readOnly={locked}
           onChange={(e) => {
             const v = e.target.value;
             setPostitText(v);
@@ -1313,7 +1394,9 @@ function BoardItem({
             color: "#111827",
             outline: "none",
           }}
-          onPointerDown={(e) => e.stopPropagation()}
+          onPointerDown={(e) => {
+            if (!locked) e.stopPropagation();
+          }}
         />
         {safeExternalUrl(el.linkUrl) && (
           <a
@@ -1335,10 +1418,10 @@ function BoardItem({
     const src = safeImageSrc(el.src);
     return (
       <div
-        className={"el elImage" + (selected ? " selected" : "")}
+        className={elClass("el elImage")}
         style={{
           ...common,
-          cursor: tool === "select" ? "move" : "default",
+          cursor: selectCursor,
           overflow: "hidden",
           borderRadius: 8,
           background: "#0f1419",
@@ -1380,7 +1463,7 @@ function BoardItem({
     const fontFamily = el.fontFamily ?? DEFAULT_TEXT_FONT;
     return (
       <div
-        className={"el" + (selected ? " selected" : "")}
+        className={elClass("el")}
         style={{
           ...common,
           color: el.color,
@@ -1388,12 +1471,13 @@ function BoardItem({
           fontFamily,
           display: "flex",
           alignItems: "center",
-          cursor: tool === "select" ? "move" : "default",
+          cursor: selectCursor,
         }}
         onPointerDown={onBodyDown}
       >
         <input
           value={label}
+          readOnly={locked}
           onChange={(e) => {
             const v = e.target.value;
             setLabel(v);
@@ -1408,7 +1492,9 @@ function BoardItem({
             fontFamily: "inherit",
             outline: "none",
           }}
-          onPointerDown={(e) => e.stopPropagation()}
+          onPointerDown={(e) => {
+            if (!locked) e.stopPropagation();
+          }}
         />
       </div>
     );
@@ -1418,10 +1504,10 @@ function BoardItem({
     const pts = el.points.map((p) => `${p.x * el.w},${p.y * el.h}`).join(" ");
     return (
       <svg
-        className={"el" + (selected ? " selected" : "")}
+        className={elClass("el")}
         width={el.w}
         height={el.h}
-        style={{ ...common, overflow: "visible", cursor: tool === "select" ? "move" : "default" }}
+        style={{ ...common, overflow: "visible", cursor: selectCursor }}
         onPointerDown={onBodyDown}
       >
         <polyline

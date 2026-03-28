@@ -277,6 +277,9 @@ h1, h2 { margin: 0; font-weight: 700; letter-spacing: -0.02em; }
 
 .el { position: absolute; box-sizing: border-box; }
 .el.selected { outline: 2px solid var(--accent); outline-offset: 2px; }
+.el.locked { outline: 1px dashed rgba(139, 155, 180, 0.55); outline-offset: 2px; }
+.el.selected.locked { outline: 2px dashed var(--accent); outline-offset: 2px; }
+svg.el.locked { outline-offset: 0; }
 
 .handle {
   position: absolute;
