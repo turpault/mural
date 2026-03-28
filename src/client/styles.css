@@ -605,6 +605,18 @@ h1, h2 { margin: 0; font-weight: 700; letter-spacing: -0.02em; }
   cursor: grabbing;
 }
 
+.viewport.viewportMarquee {
+  cursor: crosshair;
+}
+
+.marqueeSelection {
+  position: absolute;
+  box-sizing: border-box;
+  border: 1px dashed var(--accent);
+  background: rgba(91, 140, 255, 0.12);
+  pointer-events: none;
+}
+
 .viewportCopyLink {
   position: absolute;
   right: 14px;

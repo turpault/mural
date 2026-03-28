@@ -404,6 +404,29 @@ function hitElementBorderRegion(
   return "inside";
 }
 
+/** Axis-aligned intersection in world space (strictly positive area for both rects). */
+function rectsIntersect(
+  ax: number,
+  ay: number,
+  aw: number,
+  ah: number,
+  bx: number,
+  by: number,
+  bw: number,
+  bh: number,
+): boolean {
+  return (
+    aw > 0 &&
+    ah > 0 &&
+    bw > 0 &&
+    bh > 0 &&
+    ax < bx + bw &&
+    ax + aw > bx &&
+    ay < by + bh &&
+    ay + ah > by
+  );
+}
+
 function applyResize(
   h: Handle,
   base: { x: number; y: number; w: number; h: number },
@@ -514,7 +537,15 @@ type Mode =
       primaryStart: { x: number; y: number };
     }
   | { kind: "resize"; id: string; handle: Handle; sx: number; sy: number; base: BoardElement }
-  | { kind: "pen"; points: { x: number; y: number }[] };
+  | { kind: "pen"; points: { x: number; y: number }[] }
+  | {
+      kind: "marquee";
+      x0: number;
+      y0: number;
+      x1: number;
+      y1: number;
+      additive: boolean;
+    };
 
 export function WhiteboardCanvas({
   boardId,
@@ -624,6 +655,19 @@ export function WhiteboardCanvas({
   const [creationBorderHoverId, setCreationBorderHoverId] = useState<string | null>(null);
   /** Until server patch lands, keep flushed move/resize geometry to avoid a flash at old x,y,w,h. */
   const [optimisticLayoutById, setOptimisticLayoutById] = useState<Record<string, LayoutBox>>({});
+  const [marqueeBox, setMarqueeBox] = useState<{
+    x: number;
+    y: number;
+    w: number;
+    h: number;
+  } | null>(null);
+
+  const layoutSnapRef = useRef({
+    resizePreview: null as typeof resizePreview,
+    dragBox: null as typeof dragBox,
+    optimisticLayoutById: {} as Record<string, LayoutBox>,
+  });
+  layoutSnapRef.current = { resizePreview, dragBox, optimisticLayoutById };
 
   const modeRef = useRef<Mode | null>(null);
   const viewRef = useRef(view);
@@ -1520,10 +1564,51 @@ export function WhiteboardCanvas({
       if (m.kind === "pen") {
         m.points.push(w);
       }
+      if (m.kind === "marquee") {
+        m.x1 = w.x;
+        m.y1 = w.y;
+        const x = Math.min(m.x0, m.x1);
+        const y = Math.min(m.y0, m.y1);
+        const rw = Math.abs(m.x1 - m.x0);
+        const rh = Math.abs(m.y1 - m.y0);
+        setMarqueeBox({ x, y, w: rw, h: rh });
+      }
     };
     const onUp = () => {
       const m = modeRef.current;
       modeRef.current = null;
+      setMarqueeBox(null);
+
+      if (m?.kind === "marquee") {
+        const x1 = Math.min(m.x0, m.x1);
+        const y1 = Math.min(m.y0, m.y1);
+        const rw = Math.abs(m.x1 - m.x0);
+        const rh = Math.abs(m.y1 - m.y0);
+        const minDrag = 4 / viewRef.current.scale;
+        if (rw < minDrag && rh < minDrag) {
+          if (!m.additive) setSelectedIds([]);
+        } else {
+          const snap = layoutSnapRef.current;
+          const hits = elementsRef.current
+            .filter((el) => {
+              const d = displayEl(
+                el,
+                snap.resizePreview,
+                snap.dragBox,
+                snap.optimisticLayoutById,
+              );
+              return rectsIntersect(x1, y1, rw, rh, d.x, d.y, d.w, d.h);
+            })
+            .map((el) => el.id);
+          if (m.additive) {
+            setSelectedIds((prev) => [...new Set([...prev, ...hits])]);
+          } else {
+            setSelectedIds(hits);
+          }
+        }
+        return;
+      }
+
       flushMove();
       flushResize();
       setResizePreview(null);
@@ -1636,7 +1721,17 @@ export function WhiteboardCanvas({
     const rect = vp.getBoundingClientRect();
     const w = clientToWorld(e.clientX, e.clientY, rect, viewRef.current);
     if (tool === "select") {
-      setSelectedIds([]);
+      e.preventDefault();
+      modeRef.current = {
+        kind: "marquee",
+        x0: w.x,
+        y0: w.y,
+        x1: w.x,
+        y1: w.y,
+        additive: e.shiftKey || e.metaKey || e.ctrlKey,
+      };
+      setMarqueeBox({ x: w.x, y: w.y, w: 0, h: 0 });
+      (e.target as HTMLElement).setPointerCapture(e.pointerId);
       return;
     }
     const z = allocateZ();
@@ -2391,7 +2486,8 @@ export function WhiteboardCanvas({
         className={
           "viewport" +
           (spaceDown ? " panning" : "") +
-          (isCreationTool(tool) ? " viewportCreationTool" : "")
+          (isCreationTool(tool) ? " viewportCreationTool" : "") +
+          (marqueeBox ? " viewportMarquee" : "")
         }
         role="region"
         aria-label={t("canvas.aria")}
@@ -2472,6 +2568,19 @@ export function WhiteboardCanvas({
               </div>
             );
           })}
+          {marqueeBox && (
+            <div
+              className="marqueeSelection"
+              style={{
+                left: marqueeBox.x,
+                top: marqueeBox.y,
+                width: marqueeBox.w,
+                height: marqueeBox.h,
+                zIndex: 999_998,
+              }}
+              aria-hidden={true}
+            />
+          )}
         </div>
       </div>
       <div className="boardStatus" aria-live="polite">
