@@ -1488,60 +1488,103 @@ export function WhiteboardCanvas({
 
   return (
     <div className="boardRoot">
-      <header className="topBar">
-        <div className="toolbarSections">
-          <div className="toolbarSection">
-            <div className="toolbarSectionHead">Tools</div>
-            <div className="toolbarSectionBody">
-              <div className="toolGroup">
-                {(
-                  [
-                    ["select", "Select"],
-                    ["postit", "Post-it"],
-                    ["rect", "Rectangle"],
-                    ["text", "Text"],
-                    ["pen", "Pen"],
-                  ] as const
-                ).map(([k, label]) => (
-                  <button
-                    key={k}
-                    type="button"
-                    className={"toolBtn" + (tool === k ? " active" : "")}
-                    title={
-                      k === "select"
-                        ? "Select (V or 1). Shift/⌘/Ctrl+click: multi-select. Space+drag: pan. ⌫/Del: delete. ⌘C/⌘V: copy/paste. Esc: select tool."
-                        : k === "postit"
-                          ? "Post-it (N or 2). Click empty canvas to add. Edge hover selects like Select tool."
-                          : k === "rect"
-                            ? "Rectangle (R or 3). Click empty canvas to add. Edge hover selects like Select tool."
-                            : k === "text"
-                              ? "Text (T or 4). Click empty canvas to add. Edge hover selects like Select tool."
-                              : "Pen (P or 5). Draw on empty canvas. Edge hover selects like Select tool."
-                    }
-                    onClick={() => setTool(k)}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-            </div>
+      <aside className="toolDock" aria-label="Board tools">
+        <div className="toolDockSection">
+          <div className="toolDockSectionHead">Tools</div>
+          <div className="toolDockSectionBody">
+            {(
+              [
+                ["select", "Select"],
+                ["postit", "Post-it"],
+                ["rect", "Rectangle"],
+                ["text", "Text"],
+                ["pen", "Pen"],
+              ] as const
+            ).map(([k, label]) => (
+              <button
+                key={k}
+                type="button"
+                className={"toolBtn" + (tool === k ? " active" : "")}
+                title={
+                  k === "select"
+                    ? "Select (V or 1). Shift/⌘/Ctrl+click: multi-select. Space+drag: pan. ⌫/Del: delete. ⌘C/⌘V: copy/paste. Esc: select tool."
+                    : k === "postit"
+                      ? "Post-it (N or 2). Click empty canvas to add. Edge hover selects like Select tool."
+                      : k === "rect"
+                        ? "Rectangle (R or 3). Click empty canvas to add. Edge hover selects like Select tool."
+                        : k === "text"
+                          ? "Text (T or 4). Click empty canvas to add. Edge hover selects like Select tool."
+                          : "Pen (P or 5). Draw on empty canvas. Edge hover selects like Select tool."
+                }
+                onClick={() => setTool(k)}
+              >
+                {label}
+              </button>
+            ))}
           </div>
-          <div className="toolbarSection">
-            <div className="toolbarSectionHead">Appearance</div>
-            <div className="toolbarSectionBody">
-              <div className="toolGroup">
-                <label className="toolbarLabel">
-                  Rect corners
-                  <button
-                    type="button"
-                    className={"toolBtn" + (rectRounded ? " active" : "")}
-                    onClick={toggleRectRounded}
-                    title="Rounded corners for new rectangles and selected rects (O)"
-                  >
-                    Rounded
-                  </button>
-                </label>
-              </div>
+        </div>
+        <div className="toolDockSection toolDockHistory">
+          <div className="toolDockSectionHead">History</div>
+          <div className="toolDockSectionBody toolDockHistoryButtons">
+            <button
+              type="button"
+              className="toolBtn toolBtnIcon"
+              title="Undo — ⌘Z / Ctrl+Z"
+              aria-label="Undo"
+              onClick={undo}
+              disabled={!canUndo || !connected}
+            >
+              <IconUndo />
+            </button>
+            <button
+              type="button"
+              className="toolBtn toolBtnIcon"
+              title="Redo — ⌘⇧Z / Ctrl+⇧Z / Ctrl+Y"
+              aria-label="Redo"
+              onClick={redo}
+              disabled={!canRedo || !connected}
+            >
+              <IconRedo />
+            </button>
+          </div>
+        </div>
+      </aside>
+      {attributesBarHasContent && (
+        <div
+          ref={attrBarRef}
+          className="attributesBar"
+          role="toolbar"
+          aria-label="Appearance and layer"
+          style={{
+            left: attrBarStyle.left,
+            top: attrBarStyle.top,
+            transform: attrBarStyle.transform,
+          }}
+        >
+          <div className="toolbarSections">
+            {(showRectCorners ||
+              showStickyColor ||
+              showTypoToolbar ||
+              showLinkRow) && (
+              <div className="toolbarSection">
+                <div className="toolbarSectionHead">Appearance</div>
+                <div className="toolbarSectionBody">
+                  {showRectCorners && (
+                    <div className="toolGroup">
+                      <label className="toolbarLabel">
+                        Rect corners
+                        <button
+                          type="button"
+                          className={"toolBtn" + (rectRounded ? " active" : "")}
+                          onClick={toggleRectRounded}
+                          title="Rounded corners for new rectangles and selected rects (O)"
+                        >
+                          Rounded
+                        </button>
+                      </label>
+                    </div>
+                  )}
+              {showStickyColor && (
               <div className="toolGroup">
                 <label className="toolbarLabel">
                   Sticky color
@@ -1568,6 +1611,9 @@ export function WhiteboardCanvas({
                   </select>
                 </label>
               </div>
+              )}
+              {showTypoToolbar && (
+              <>
               <div className="toolGroup">
                 <label className="toolbarLabel">
                   Font
@@ -1716,7 +1762,6 @@ export function WhiteboardCanvas({
                   }}
                 />
               </div>
-              {selectionHasTypography && (
                 <div className="toolGroup">
                   <label className="toolbarLabel">
                     Horizontal
@@ -1785,12 +1830,9 @@ export function WhiteboardCanvas({
                     </select>
                   </label>
                 </div>
+              </>
               )}
-              {elements.some(
-                (e) =>
-                  selectedIds.includes(e.id) &&
-                  (e.type === "postit" || e.type === "image" || e.type === "rect"),
-              ) && (
+              {showLinkRow && (
                 <div className="toolGroup">
                   <label className="toolbarLabel">
                     Open link
@@ -1827,62 +1869,39 @@ export function WhiteboardCanvas({
                   </label>
                 </div>
               )}
-            </div>
-          </div>
-          <div className="toolbarSection">
-            <div className="toolbarSectionHead">History</div>
-            <div className="toolbarSectionBody">
-              <div className="toolGroup">
-                <button
-                  type="button"
-                  className="toolBtn toolBtnIcon"
-                  title="Undo — ⌘Z / Ctrl+Z"
-                  aria-label="Undo"
-                  onClick={undo}
-                  disabled={!canUndo || !connected}
-                >
-                  <IconUndo />
-                </button>
-                <button
-                  type="button"
-                  className="toolBtn toolBtnIcon"
-                  title="Redo — ⌘⇧Z / Ctrl+⇧Z / Ctrl+Y"
-                  aria-label="Redo"
-                  onClick={redo}
-                  disabled={!canRedo || !connected}
-                >
-                  <IconRedo />
-                </button>
+                </div>
               </div>
-            </div>
-          </div>
-          <div className="toolbarSection">
-            <div className="toolbarSectionHead">Layer</div>
-            <div className="toolbarSectionBody">
-              <div className="toolGroup">
-                <button
-                  type="button"
-                  className="toolBtn"
-                  title="Bring forward — ⌘] / Ctrl+]"
-                  onClick={bringForward}
-                  disabled={selectedIds.length === 0 || selectionHasLocked}
-                >
-                  Forward
-                </button>
-                <button
-                  type="button"
-                  className="toolBtn"
-                  title="Send backward — ⌘[ / Ctrl+["
-                  onClick={sendBackward}
-                  disabled={selectedIds.length === 0 || selectionHasLocked}
-                >
-                  Back
-                </button>
+            )}
+            {showLayerControls && (
+              <div className="toolbarSection">
+                <div className="toolbarSectionHead">Layer</div>
+                <div className="toolbarSectionBody">
+                  <div className="toolGroup">
+                    <button
+                      type="button"
+                      className="toolBtn"
+                      title="Bring forward — ⌘] / Ctrl+]"
+                      onClick={bringForward}
+                      disabled={selectedIds.length === 0 || selectionHasLocked}
+                    >
+                      Forward
+                    </button>
+                    <button
+                      type="button"
+                      className="toolBtn"
+                      title="Send backward — ⌘[ / Ctrl+["
+                      onClick={sendBackward}
+                      disabled={selectedIds.length === 0 || selectionHasLocked}
+                    >
+                      Back
+                    </button>
+                  </div>
+                </div>
               </div>
-            </div>
+            )}
           </div>
         </div>
-      </header>
+      )}
       <div
         ref={viewportRef}
         className={

@@ -2,6 +2,7 @@
 
 :root {
   color-scheme: light;
+  --tool-dock-width: 64px;
   --bg: #0f1419;
   --panel: #1a2332;
   --border: #2d3a4f;
@@ -73,38 +74,103 @@ h1, h2 { margin: 0; font-weight: 700; letter-spacing: -0.02em; }
   position: relative;
 }
 
-.topBar {
+.toolDock {
   position: fixed;
-  top: 0;
   left: 0;
-  right: 0;
-  z-index: 40;
+  top: 0;
+  bottom: 0;
+  width: var(--tool-dock-width);
+  z-index: 50;
   display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 10px 12px;
-  border-bottom: 1px solid rgba(45, 58, 79, 0.5);
-  background: rgba(26, 35, 50, 0.58);
+  flex-direction: column;
+  gap: 14px;
+  padding: 12px 8px;
+  border-right: 1px solid rgba(45, 58, 79, 0.55);
+  background: rgba(26, 35, 50, 0.72);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
-  flex-wrap: wrap;
   pointer-events: none;
 }
 
-.topBar * {
+.toolDock * {
+  pointer-events: auto;
+}
+
+.toolDockSection {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.toolDockSectionHead {
+  font-size: 9px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+  line-height: 1;
+  text-align: center;
+}
+
+.toolDockSectionBody {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.toolDockHistory {
+  margin-top: auto;
+}
+
+.toolDockHistoryButtons {
+  flex-direction: row;
+  justify-content: center;
+  gap: 6px;
+}
+
+.toolDock .toolBtn {
+  width: 100%;
+  justify-content: center;
+  text-align: center;
+  padding: 8px 4px;
+  font-size: 11px;
+  line-height: 1.2;
+}
+
+.toolDock .toolBtnIcon {
+  width: auto;
+  flex: 1;
+  min-width: 0;
+}
+
+.attributesBar {
+  position: fixed;
+  z-index: 45;
+  max-width: min(780px, calc(100vw - var(--tool-dock-width) - 24px));
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(45, 58, 79, 0.65);
+  background: rgba(26, 35, 50, 0.82);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: 0 10px 36px rgba(0, 0, 0, 0.38);
+  pointer-events: none;
+}
+
+.attributesBar * {
   pointer-events: auto;
 }
 
 .boardStatus {
   position: fixed;
-  left: 14px;
+  left: calc(14px + var(--tool-dock-width));
   bottom: 14px;
   z-index: 35;
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
   gap: 0 6px;
-  max-width: min(560px, calc(100vw - 28px));
+  max-width: min(560px, calc(100vw - 28px - var(--tool-dock-width)));
   font-size: 12px;
   line-height: 1.35;
   color: var(--muted);
@@ -357,7 +423,10 @@ h1, h2 { margin: 0; font-weight: 700; letter-spacing: -0.02em; }
 
 .viewport {
   position: absolute;
-  inset: 0;
+  left: var(--tool-dock-width);
+  right: 0;
+  top: 0;
+  bottom: 0;
   overflow: hidden;
   background: #0b0f14;
   cursor: default;
