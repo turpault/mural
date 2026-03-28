@@ -44,6 +44,40 @@ function isBoardElementLocked(el: BoardElement | undefined): boolean {
   return !!el?.locked;
 }
 
+function IconUndo() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden={true}
+    >
+      <path d="M3 7v6h6" />
+      <path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13" />
+    </svg>
+  );
+}
+
+function IconRedo() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden={true}
+    >
+      <path d="M21 7v6h-6" />
+      <path d="M3 17a9 9 0 0 1 9-9 9 9 0 0 1 6 2.3L21 13" />
+    </svg>
+  );
+}
+
 const POSTIT_COLOR_OPTIONS: { value: string; label: string }[] = [
   { value: "#fef08a", label: "Yellow" },
   { value: "#fecaca", label: "Pink" },
@@ -1174,27 +1208,36 @@ export function WhiteboardCanvas({
             </div>
           </div>
           <div className="toolbarSection">
-            <div className="toolbarSectionHead">Layer</div>
+            <div className="toolbarSectionHead">History</div>
             <div className="toolbarSectionBody">
               <div className="toolGroup">
                 <button
                   type="button"
-                  className="toolBtn"
+                  className="toolBtn toolBtnIcon"
                   title="Undo — ⌘Z / Ctrl+Z"
+                  aria-label="Undo"
                   onClick={undo}
-                  disabled={!connected || !canUndo}
+                  disabled={!canUndo || !connected}
                 >
-                  Undo
+                  <IconUndo />
                 </button>
                 <button
                   type="button"
-                  className="toolBtn"
+                  className="toolBtn toolBtnIcon"
                   title="Redo — ⌘⇧Z / Ctrl+⇧Z / Ctrl+Y"
+                  aria-label="Redo"
                   onClick={redo}
-                  disabled={!connected || !canRedo}
+                  disabled={!canRedo || !connected}
                 >
-                  Redo
+                  <IconRedo />
                 </button>
+              </div>
+            </div>
+          </div>
+          <div className="toolbarSection">
+            <div className="toolbarSectionHead">Layer</div>
+            <div className="toolbarSectionBody">
+              <div className="toolGroup">
                 <button
                   type="button"
                   className="toolBtn"
