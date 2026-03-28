@@ -26,6 +26,11 @@ export const EN_MESSAGES = {
   "board.idLine": "board {id}",
   "board.revLine": "rev {rev}",
 
+  "view.zoomToFit": "Zoom to fit",
+  "view.zoomToFitTitle": "Zoom and pan so all board items are visible",
+  "view.birdEyeAria": "Board overview — click to center the view",
+  "view.birdEyeTitle": "Overview: click to pan the view to that area",
+
   "dock.tools": "Tools",
   "dock.history": "History",
   "dock.appearance": "Appearance",
@@ -176,6 +181,11 @@ export const FR_MESSAGES: Record<MessageKey, string> = {
   "board.connecting": "Connexion…",
   "board.idLine": "tableau {id}",
   "board.revLine": "rév. {rev}",
+
+  "view.zoomToFit": "Tout voir",
+  "view.zoomToFitTitle": "Zoom et panoramique pour afficher tous les éléments",
+  "view.birdEyeAria": "Aperçu du tableau — cliquer pour centrer la vue",
+  "view.birdEyeTitle": "Aperçu : cliquer pour déplacer la vue vers la zone",
 
   "dock.tools": "Outils",
   "dock.history": "Historique",

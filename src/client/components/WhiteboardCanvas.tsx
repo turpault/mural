@@ -218,6 +218,23 @@ function IconSnap(): JSX.Element {
   );
 }
 
+function IconZoomFit(): JSX.Element {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden={true}
+    >
+      <path d="M15 3h6v6M9 21H3v-6M21 3l-6.5 6.5M3 21l6.5-6.5" />
+      <rect x="8" y="8" width="8" height="8" rx="1" />
+    </svg>
+  );
+}
+
 function IconAlignTop(): JSX.Element {
   return (
     <svg
@@ -882,6 +899,82 @@ function displayEl(
   return e;
 }
 
+const ZOOM_FIT_PADDING_PX = 48;
+
+function boundsFromDisplayedElements(
+  list: BoardElement[],
+  resizePreview: { id: string; x: number; y: number; w: number; h: number } | null,
+  dragBox: { ids: string[]; dx: number; dy: number } | null,
+  optimisticById: Record<string, LayoutBox>,
+): { minX: number; minY: number; maxX: number; maxY: number } | null {
+  if (list.length === 0) return null;
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  for (const el of list) {
+    const d = displayEl(el, resizePreview, dragBox, optimisticById);
+    minX = Math.min(minX, d.x);
+    minY = Math.min(minY, d.y);
+    maxX = Math.max(maxX, d.x + d.w);
+    maxY = Math.max(maxY, d.y + d.h);
+  }
+  return { minX, minY, maxX, maxY };
+}
+
+function viewToFitBounds(
+  vpW: number,
+  vpH: number,
+  bounds: { minX: number; minY: number; maxX: number; maxY: number },
+  padPx: number,
+): View {
+  const cw = Math.max(1, bounds.maxX - bounds.minX);
+  const ch = Math.max(1, bounds.maxY - bounds.minY);
+  const innerW = Math.max(1, vpW - 2 * padPx);
+  const innerH = Math.max(1, vpH - 2 * padPx);
+  const scale = clampScale(Math.min(innerW / cw, innerH / ch));
+  const cx = (bounds.minX + bounds.maxX) / 2;
+  const cy = (bounds.minY + bounds.maxY) / 2;
+  return {
+    x: vpW / 2 - cx * scale,
+    y: vpH / 2 - cy * scale,
+    scale,
+  };
+}
+
+/** Union of content bbox and current viewport in world space, padded (for minimap). */
+function overviewRectForBirdEye(
+  elBounds: { minX: number; minY: number; maxX: number; maxY: number } | null,
+  v: View,
+  vpW: number,
+  vpH: number,
+): { minX: number; minY: number; maxX: number; maxY: number } {
+  const vw = vpW / v.scale;
+  const vh = vpH / v.scale;
+  const vL = -v.x / v.scale;
+  const vT = -v.y / v.scale;
+  let minX = vL;
+  let minY = vT;
+  let maxX = vL + vw;
+  let maxY = vT + vh;
+  if (elBounds) {
+    minX = Math.min(minX, elBounds.minX);
+    minY = Math.min(minY, elBounds.minY);
+    maxX = Math.max(maxX, elBounds.maxX);
+    maxY = Math.max(maxY, elBounds.maxY);
+  }
+  const bw = Math.max(maxX - minX, 1);
+  const bh = Math.max(maxY - minY, 1);
+  const padX = Math.max(64, bw * 0.12);
+  const padY = Math.max(64, bh * 0.12);
+  return {
+    minX: minX - padX,
+    minY: minY - padY,
+    maxX: maxX + padX,
+    maxY: maxY + padY,
+  };
+}
+
 type Mode =
   | { kind: "pan"; sx: number; sy: number; vx: number; vy: number }
   | {
@@ -1015,6 +1108,7 @@ export function WhiteboardCanvas({
   const [textPlacementV, setTextPlacementV] = useState<TextPlacementV>("middle");
   const [linkDraft, setLinkDraft] = useState("");
   const [view, setView] = useState<View>({ x: 80, y: 60, scale: 1 });
+  const [viewportSize, setViewportSize] = useState({ w: 800, h: 600 });
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [spaceDown, setSpaceDown] = useState(false);
   const [resizePreview, setResizePreview] = useState<{
@@ -1072,6 +1166,34 @@ export function WhiteboardCanvas({
   useEffect(() => {
     saveToolDockPrefs(toolDockPrefs);
   }, [toolDockPrefs]);
+
+  useLayoutEffect(() => {
+    let ro: ResizeObserver | null = null;
+    let raf = 0;
+    let tries = 0;
+    const attach = () => {
+      const vp = viewportRef.current;
+      if (!vp) {
+        if (tries++ < 48) raf = requestAnimationFrame(attach);
+        return;
+      }
+      const apply = () => {
+        const r = vp.getBoundingClientRect();
+        setViewportSize({
+          w: Math.max(1, r.width),
+          h: Math.max(1, r.height),
+        });
+      };
+      apply();
+      ro = new ResizeObserver(apply);
+      ro.observe(vp);
+    };
+    attach();
+    return () => {
+      cancelAnimationFrame(raf);
+      ro?.disconnect();
+    };
+  }, []);
 
   useLayoutEffect(() => {
     if (!toolDockPrefs.floating) return;
@@ -1489,6 +1611,87 @@ export function WhiteboardCanvas({
       y: (rect.height / 2 - v.y) / v.scale,
     };
   }, []);
+
+  const zoomToFit = useCallback(() => {
+    const vp = viewportRef.current;
+    if (!vp) return;
+    const rect = vp.getBoundingClientRect();
+    const w = Math.max(1, rect.width);
+    const h = Math.max(1, rect.height);
+    const bounds = boundsFromDisplayedElements(
+      elements,
+      resizePreview,
+      dragBox,
+      optimisticLayoutById,
+    );
+    if (!bounds) {
+      setView({ x: 80, y: 60, scale: 1 });
+      return;
+    }
+    setView(viewToFitBounds(w, h, bounds, ZOOM_FIT_PADDING_PX));
+  }, [elements, resizePreview, dragBox, optimisticLayoutById]);
+
+  const birdEyeLayout = useMemo(() => {
+    const mapW = 156;
+    const mapH = 110;
+    const elBounds = boundsFromDisplayedElements(
+      elements,
+      resizePreview,
+      dragBox,
+      optimisticLayoutById,
+    );
+    const ov = overviewRectForBirdEye(elBounds, view, viewportSize.w, viewportSize.h);
+    const ow = ov.maxX - ov.minX;
+    const oh = ov.maxY - ov.minY;
+    const toMini = (wx: number, wy: number, ww: number, wh: number) => ({
+      left: ((wx - ov.minX) / ow) * mapW,
+      top: ((wy - ov.minY) / oh) * mapH,
+      width: Math.max(2, (ww / ow) * mapW),
+      height: Math.max(2, (wh / oh) * mapH),
+    });
+    const items = elements.map((el) => {
+      const d = displayEl(el, resizePreview, dragBox, optimisticLayoutById);
+      return { id: el.id, ...toMini(d.x, d.y, d.w, d.h) };
+    });
+    const vL = -view.x / view.scale;
+    const vT = -view.y / view.scale;
+    const vw = viewportSize.w / view.scale;
+    const vh = viewportSize.h / view.scale;
+    const viewportMini = toMini(vL, vT, vw, vh);
+    return { ov, items, viewportMini, mapW, mapH };
+  }, [
+    elements,
+    resizePreview,
+    dragBox,
+    optimisticLayoutById,
+    view,
+    viewportSize.w,
+    viewportSize.h,
+  ]);
+
+  const onBirdEyePointerDown = useCallback(
+    (e: React.PointerEvent<HTMLDivElement>) => {
+      e.preventDefault();
+      const el = e.currentTarget;
+      const rect = el.getBoundingClientRect();
+      const lx = e.clientX - rect.left;
+      const ly = e.clientY - rect.top;
+      const { ov, mapW, mapH } = birdEyeLayout;
+      const ow = ov.maxX - ov.minX;
+      const oh = ov.maxY - ov.minY;
+      const worldX = ov.minX + (lx / mapW) * ow;
+      const worldY = ov.minY + (ly / mapH) * oh;
+      const vp = viewportRef.current;
+      const rw = vp ? Math.max(1, vp.getBoundingClientRect().width) : viewportSize.w;
+      const rh = vp ? Math.max(1, vp.getBoundingClientRect().height) : viewportSize.h;
+      setView((v) => ({
+        ...v,
+        x: rw / 2 - worldX * v.scale,
+        y: rh / 2 - worldY * v.scale,
+      }));
+    },
+    [birdEyeLayout, viewportSize.w, viewportSize.h],
+  );
 
   const pasteElementsFromClipboard = useCallback(
     (parsed: ParsedBoardClipboard) => {
@@ -2468,6 +2671,15 @@ export function WhiteboardCanvas({
             >
               <IconSnap />
             </button>
+            <button
+              type="button"
+              className="toolBtn toolDockToolBtn"
+              title={t("view.zoomToFitTitle")}
+              aria-label={t("view.zoomToFit")}
+              onClick={zoomToFit}
+            >
+              <IconZoomFit />
+            </button>
           </div>
         </div>
         <div className="toolDockSection toolDockLang">
@@ -3011,6 +3223,39 @@ export function WhiteboardCanvas({
           </div>
         </div>
       )}
+      <div
+        className="birdEyeWrap"
+        role="region"
+        aria-label={t("view.birdEyeAria")}
+      >
+        <div
+          className="birdEyeCanvas"
+          title={t("view.birdEyeTitle")}
+          onPointerDown={onBirdEyePointerDown}
+        >
+          {birdEyeLayout.items.map((it) => (
+            <div
+              key={it.id}
+              className="birdEyeItem"
+              style={{
+                left: it.left,
+                top: it.top,
+                width: it.width,
+                height: it.height,
+              }}
+            />
+          ))}
+          <div
+            className="birdEyeViewport"
+            style={{
+              left: birdEyeLayout.viewportMini.left,
+              top: birdEyeLayout.viewportMini.top,
+              width: birdEyeLayout.viewportMini.width,
+              height: birdEyeLayout.viewportMini.height,
+            }}
+          />
+        </div>
+      </div>
       <div
         ref={viewportRef}
         className={

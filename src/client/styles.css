@@ -657,6 +657,52 @@ h1, h2 { margin: 0; font-weight: 700; letter-spacing: -0.02em; }
   cursor: pointer;
 }
 
+.birdEyeWrap {
+  position: fixed;
+  top: 14px;
+  right: 14px;
+  z-index: 42;
+  padding: 8px;
+  border-radius: 10px;
+  border: 1px solid rgba(45, 58, 79, 0.65);
+  background: rgba(26, 35, 50, 0.88);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.35);
+  user-select: none;
+  -webkit-user-select: none;
+  pointer-events: auto;
+}
+
+.birdEyeCanvas {
+  position: relative;
+  width: 156px;
+  height: 110px;
+  border-radius: 6px;
+  background: rgba(8, 12, 18, 0.92);
+  border: 1px solid rgba(55, 70, 95, 0.55);
+  overflow: hidden;
+  cursor: crosshair;
+}
+
+.birdEyeItem {
+  position: absolute;
+  box-sizing: border-box;
+  border: 1px solid rgba(91, 140, 255, 0.32);
+  background: rgba(91, 140, 255, 0.1);
+  pointer-events: none;
+}
+
+.birdEyeViewport {
+  position: absolute;
+  box-sizing: border-box;
+  border: 2px solid var(--accent);
+  border-radius: 2px;
+  background: rgba(91, 140, 255, 0.07);
+  pointer-events: none;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35);
+}
+
 .world {
   position: absolute;
   left: 0;
