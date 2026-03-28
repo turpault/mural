@@ -1,4 +1,4 @@
-import type { CSSProperties } from "react";
+import type { CSSProperties, JSX } from "react";
 import {
   useCallback,
   useEffect,
@@ -111,6 +111,87 @@ function IconDockLeft() {
     >
       <rect x="3" y="5" width="6" height="14" rx="1.5" />
       <path d="M14 9h8M14 12h8M14 15h8" />
+    </svg>
+  );
+}
+
+function IconToolSelect(): JSX.Element {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinejoin="round"
+      aria-hidden={true}
+    >
+      <path d="M4 3.5v11.5l3.8-2.85 2.9 6.35 2.35-1.05L10.5 11 16 9.5 4 3.5z" />
+    </svg>
+  );
+}
+
+function IconToolPostit(): JSX.Element {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden={true}
+    >
+      <path d="M14 2H6a2 2 0 0 0-2 2v12l4 4h8a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2z" />
+      <path d="M14 2v8h-6" />
+    </svg>
+  );
+}
+
+function IconToolRect(): JSX.Element {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden={true}
+    >
+      <rect x="5" y="6" width="14" height="12" rx="2" />
+    </svg>
+  );
+}
+
+function IconToolText(): JSX.Element {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden={true}
+    >
+      <path d="M4 5h16M12 5v15" />
+    </svg>
+  );
+}
+
+function IconToolPen(): JSX.Element {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden={true}
+    >
+      <path d="M12 19h7" />
+      <path d="M17 3a2.8 2.8 0 0 1 4 4L9 19H5v-4L17 3z" />
     </svg>
   );
 }
@@ -261,12 +342,13 @@ const TOOL_DOCK_DEFS: {
   id: ToolKind;
   labelKey: MessageKey;
   hintKey: MessageKey;
+  Icon: () => JSX.Element;
 }[] = [
-  { id: "select", labelKey: "tool.select", hintKey: "tool.hintSelect" },
-  { id: "postit", labelKey: "tool.postit", hintKey: "tool.hintPostit" },
-  { id: "rect", labelKey: "tool.rect", hintKey: "tool.hintRect" },
-  { id: "text", labelKey: "tool.text", hintKey: "tool.hintText" },
-  { id: "pen", labelKey: "tool.pen", hintKey: "tool.hintPen" },
+  { id: "select", labelKey: "tool.select", hintKey: "tool.hintSelect", Icon: IconToolSelect },
+  { id: "postit", labelKey: "tool.postit", hintKey: "tool.hintPostit", Icon: IconToolPostit },
+  { id: "rect", labelKey: "tool.rect", hintKey: "tool.hintRect", Icon: IconToolRect },
+  { id: "text", labelKey: "tool.text", hintKey: "tool.hintText", Icon: IconToolText },
+  { id: "pen", labelKey: "tool.pen", hintKey: "tool.hintPen", Icon: IconToolPen },
 ];
 
 function flexJustifyForPlacementV(v: TextPlacementV): CSSProperties["justifyContent"] {
@@ -1790,15 +1872,18 @@ export function WhiteboardCanvas({
         <div className="toolDockSection">
           <div className="toolDockSectionHead">{t("dock.tools")}</div>
           <div className="toolDockSectionBody">
-            {TOOL_DOCK_DEFS.map(({ id, labelKey, hintKey }) => (
+            {TOOL_DOCK_DEFS.map(({ id, labelKey, hintKey, Icon }) => (
               <button
                 key={id}
                 type="button"
-                className={"toolBtn" + (tool === id ? " active" : "")}
+                className={
+                  "toolBtn toolDockToolBtn" + (tool === id ? " active" : "")
+                }
                 title={t(hintKey)}
+                aria-label={t(labelKey)}
                 onClick={() => setTool(id)}
               >
-                {t(labelKey)}
+                <Icon />
               </button>
             ))}
           </div>
