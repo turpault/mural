@@ -21,9 +21,11 @@ import {
   parseBoardClipboardPayload,
   PASTE_OFFSET,
   pickImageFromDataTransfer,
+  resolvePasteBboxTopLeft,
   safeExternalUrl,
   safeImageSrc,
   serializeBoardClipboardPayload,
+  type ParsedBoardClipboard,
 } from "../boardClipboard";
 import { useBoardWs } from "../useBoardWs";
 import { LanguageSwitcher, useI18n, type MessageKey } from "../i18n";
@@ -1048,6 +1050,8 @@ export function WhiteboardCanvas({
   const viewRef = useRef(view);
   viewRef.current = view;
   const viewportRef = useRef<HTMLDivElement | null>(null);
+  /** Last pointer position in world space on the canvas; used as paste anchor when source items are gone. */
+  const pastePointerWorldRef = useRef<{ x: number; y: number } | null>(null);
   const creationBorderHoverRef = useRef<string | null>(null);
   const pendingMoves = useRef<Record<string, { x: number; y: number }>>({});
   const pendingResize = useRef<{
@@ -1487,13 +1491,20 @@ export function WhiteboardCanvas({
   }, []);
 
   const pasteElementsFromClipboard = useCallback(
-    (toPaste: BoardElement[]) => {
+    (parsed: ParsedBoardClipboard) => {
+      const toPaste = parsed.elements;
       if (toPaste.length === 0) return;
-      const { x, y } = getPasteCenterWorld();
+      const anchor = resolvePasteBboxTopLeft({
+        clipboardElements: toPaste,
+        sourceIds: parsed.sourceIds,
+        boardElements: elementsRef.current,
+        pointerWorld: pastePointerWorldRef.current,
+        viewportCenterWorld: getPasteCenterWorld(),
+      });
       const clones = cloneElementsForPaste(
         toPaste,
-        x + PASTE_OFFSET,
-        y + PASTE_OFFSET,
+        anchor.x,
+        anchor.y,
         allocateZBlock(toPaste.length),
       );
       const ids: string[] = [];
@@ -1525,13 +1536,15 @@ export function WhiteboardCanvas({
           }
           w = Math.max(MIN_SIZE, Math.round(w));
           h = Math.max(MIN_SIZE, Math.round(h));
-          const { x: cx, y: cy } = getPasteCenterWorld();
+          const center = pastePointerWorldRef.current ?? getPasteCenterWorld();
+          const bx = center.x + PASTE_OFFSET;
+          const by = center.y + PASTE_OFFSET;
           const id = crypto.randomUUID();
           const el: BoardElement = {
             id,
             type: "image",
-            x: cx - w / 2 + PASTE_OFFSET,
-            y: cy - h / 2 + PASTE_OFFSET,
+            x: bx - w / 2,
+            y: by - h / 2,
             w,
             h,
             z: allocateZ(),
@@ -1551,11 +1564,18 @@ export function WhiteboardCanvas({
     const onCopy = (e: ClipboardEvent) => {
       if (isEditableClipboardTarget()) return;
       if (selectedIds.length === 0) return;
-      const els = selectedIds
-        .map((id) => elementsRef.current.find((x) => x.id === id))
-        .filter((x): x is BoardElement => !!x);
+      const els: BoardElement[] = [];
+      const sourceIds: string[] = [];
+      for (const id of selectedIds) {
+        const el = elementsRef.current.find((x) => x.id === id);
+        if (el) {
+          els.push(el);
+          sourceIds.push(id);
+        }
+      }
+      if (els.length === 0) return;
       e.preventDefault();
-      const json = serializeBoardClipboardPayload(els);
+      const json = serializeBoardClipboardPayload(els, sourceIds);
       e.clipboardData?.setData(BOARD_CLIPBOARD_MIME, json);
       e.clipboardData?.setData("text/plain", json);
     };
@@ -1566,7 +1586,7 @@ export function WhiteboardCanvas({
       const json = cd.getData(BOARD_CLIPBOARD_MIME) || cd.getData("text/plain");
       if (json.trim()) {
         const parsed = parseBoardClipboardPayload(json);
-        if (parsed?.length) {
+        if (parsed) {
           e.preventDefault();
           pasteElementsFromClipboard(parsed);
           return;
@@ -2129,6 +2149,9 @@ export function WhiteboardCanvas({
   const onViewportDown = (e: React.PointerEvent) => {
     const vp = viewportRef.current;
     if (!vp) return;
+    const rect = vp.getBoundingClientRect();
+    const w = clientToWorld(e.clientX, e.clientY, rect, viewRef.current);
+    pastePointerWorldRef.current = w;
     if (e.button === 1 || (spaceDown && e.button === 0)) {
       e.preventDefault();
       modeRef.current = {
@@ -2142,8 +2165,6 @@ export function WhiteboardCanvas({
       return;
     }
     if (e.button !== 0) return;
-    const rect = vp.getBoundingClientRect();
-    const w = clientToWorld(e.clientX, e.clientY, rect, viewRef.current);
     if (tool === "select") {
       e.preventDefault();
       modeRef.current = {
@@ -2244,6 +2265,7 @@ export function WhiteboardCanvas({
     if (!vp) return;
     const rect = vp.getBoundingClientRect();
     const pw = clientToWorld(e.clientX, e.clientY, rect, viewRef.current);
+    pastePointerWorldRef.current = pw;
 
     if (tool === "select") {
       e.stopPropagation();
@@ -2314,6 +2336,7 @@ export function WhiteboardCanvas({
     const rect = vp.getBoundingClientRect();
     const v = viewRef.current;
     const w = clientToWorld(e.clientX, e.clientY, rect, v);
+    pastePointerWorldRef.current = w;
     sendCursor(w.x, w.y);
 
     if (!isCreationTool(tool)) {

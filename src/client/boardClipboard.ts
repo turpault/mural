@@ -139,23 +139,79 @@ export function cloneElementsForPaste(
   return out;
 }
 
-export function parseBoardClipboardPayload(raw: string): BoardElement[] | null {
+export type ParsedBoardClipboard = {
+  elements: BoardElement[];
+  /** Original board ids at copy time; used to paste near live items if still present. */
+  sourceIds?: string[];
+};
+
+export function parseBoardClipboardPayload(raw: string): ParsedBoardClipboard | null {
   try {
-    const data = JSON.parse(raw) as { v?: number; elements?: unknown };
+    const data = JSON.parse(raw) as {
+      v?: number;
+      elements?: unknown;
+      sourceIds?: unknown;
+    };
     if (data?.v !== 1 || !Array.isArray(data.elements)) return null;
     const out: BoardElement[] = [];
     for (const item of data.elements) {
       const el = validateElement(item);
       if (el) out.push(el);
     }
-    return out.length ? out : null;
+    if (out.length === 0) return null;
+    let sourceIds: string[] | undefined;
+    if (Array.isArray(data.sourceIds)) {
+      const ids = data.sourceIds.filter((x): x is string => typeof x === "string");
+      if (ids.length === out.length) sourceIds = ids;
+    }
+    return { elements: out, sourceIds };
   } catch {
     return null;
   }
 }
 
-export function serializeBoardClipboardPayload(elements: BoardElement[]): string {
-  return JSON.stringify({ v: 1, elements });
+export function serializeBoardClipboardPayload(
+  elements: BoardElement[],
+  sourceIds?: string[],
+): string {
+  const payload: { v: 1; elements: BoardElement[]; sourceIds?: string[] } = {
+    v: 1,
+    elements,
+  };
+  if (sourceIds && sourceIds.length === elements.length) {
+    payload.sourceIds = sourceIds;
+  }
+  return JSON.stringify(payload);
+}
+
+/** Top-left of pasted selection bbox in world space (see `cloneElementsForPaste`). */
+export function resolvePasteBboxTopLeft(params: {
+  clipboardElements: BoardElement[];
+  sourceIds: string[] | undefined;
+  boardElements: BoardElement[];
+  pointerWorld: { x: number; y: number } | null;
+  viewportCenterWorld: { x: number; y: number };
+}): { x: number; y: number } {
+  const ox = PASTE_OFFSET;
+  const { clipboardElements: els, sourceIds: src, boardElements } = params;
+  if (src && src.length > 0 && src.length === els.length) {
+    const live: BoardElement[] = [];
+    for (const id of src) {
+      const e = boardElements.find((x) => x.id === id);
+      if (!e) {
+        live.length = 0;
+        break;
+      }
+      live.push(e);
+    }
+    if (live.length === src.length) {
+      const minX = Math.min(...live.map((e) => e.x));
+      const minY = Math.min(...live.map((e) => e.y));
+      return { x: minX + ox, y: minY + ox };
+    }
+  }
+  const base = params.pointerWorld ?? params.viewportCenterWorld;
+  return { x: base.x + ox, y: base.y + ox };
 }
 
 export function pickImageFromDataTransfer(cd: DataTransfer): File | null {
