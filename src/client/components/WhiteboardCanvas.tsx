@@ -32,6 +32,14 @@ const MIN_SIZE = 28;
 
 const DEFAULT_TEXT_FONT = '"DM Sans", system-ui, sans-serif';
 
+function isTextFieldTarget(target: EventTarget | null): boolean {
+  const t = target as HTMLElement | null;
+  if (!t || !(t instanceof HTMLElement)) return false;
+  const tag = t.tagName;
+  if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return true;
+  return t.isContentEditable;
+}
+
 const POSTIT_COLOR_OPTIONS: { value: string; label: string }[] = [
   { value: "#fef08a", label: "Yellow" },
   { value: "#fecaca", label: "Pink" },
@@ -429,63 +437,146 @@ export function WhiteboardCanvas({
     [],
   );
 
+  const bringForward = useCallback(() => {
+    if (selectedIds.length === 0) return;
+    let z = maxZOf(elementsRef.current) + 1;
+    const ordered = [...elementsRef.current]
+      .filter((e) => selectedIds.includes(e.id))
+      .sort((a, b) => a.z - b.z);
+    for (const node of ordered) {
+      sendOp({ kind: "update", id: node.id, patch: { z } });
+      z++;
+    }
+  }, [selectedIds, sendOp]);
+
+  const sendBackward = useCallback(() => {
+    if (selectedIds.length === 0) return;
+    const minZ = elementsRef.current.length
+      ? Math.min(...elementsRef.current.map((x) => x.z))
+      : 0;
+    const ordered = [...elementsRef.current]
+      .filter((e) => selectedIds.includes(e.id))
+      .sort((a, b) => a.z - b.z);
+    ordered.forEach((node, i) => {
+      sendOp({ kind: "update", id: node.id, patch: { z: minZ - 1 - i } });
+    });
+  }, [selectedIds, sendOp]);
+
+  const copyLink = useCallback(async () => {
+    try {
+      await navigator.clipboard.writeText(location.href);
+    } catch {
+      /* ignore */
+    }
+  }, []);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      const textField = isTextFieldTarget(e.target);
+
       if (e.code === "Space") {
         const t = e.target as HTMLElement | null;
         if (
           t &&
-          (t.tagName === "INPUT" ||
-            t.tagName === "TEXTAREA" ||
-            t.tagName === "SELECT" ||
-            t.isContentEditable ||
+          (textField ||
             t.closest("button, a, [role='button']"))
         ) {
           return;
         }
         e.preventDefault();
         setSpaceDown(true);
+        return;
       }
-      if (e.key === "Delete" || e.key === "Backspace") {
-        if (selectedIds.length === 0) return;
-        const t = e.target as HTMLElement;
-        if (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT")
-          return;
+
+      if (textField) return;
+
+      const mod = e.metaKey || e.ctrlKey;
+
+      if ((e.key === "Delete" || e.key === "Backspace") && selectedIds.length > 0) {
         e.preventDefault();
         for (const id of selectedIds) {
           sendOp({ kind: "delete", id });
         }
         setSelectedIds([]);
+        return;
       }
-      if ((e.metaKey || e.ctrlKey) && (e.key === "z" || e.key === "Z")) {
-        const t = e.target as HTMLElement | null;
-        if (
-          t &&
-          (t.tagName === "INPUT" ||
-            t.tagName === "TEXTAREA" ||
-            t.tagName === "SELECT" ||
-            t.isContentEditable)
-        ) {
-          return;
-        }
+
+      if (mod && (e.key === "z" || e.key === "Z")) {
         e.preventDefault();
         if (e.shiftKey) redo();
         else undo();
+        return;
       }
-      if ((e.metaKey || e.ctrlKey) && (e.key === "y" || e.key === "Y")) {
-        const t = e.target as HTMLElement | null;
-        if (
-          t &&
-          (t.tagName === "INPUT" ||
-            t.tagName === "TEXTAREA" ||
-            t.tagName === "SELECT" ||
-            t.isContentEditable)
-        ) {
-          return;
-        }
+      if (mod && (e.key === "y" || e.key === "Y")) {
         e.preventDefault();
         redo();
+        return;
+      }
+
+      if (mod && e.shiftKey && e.code === "KeyL") {
+        e.preventDefault();
+        void copyLink();
+        return;
+      }
+
+      if (mod && e.code === "BracketRight") {
+        if (selectedIds.length === 0) return;
+        e.preventDefault();
+        bringForward();
+        return;
+      }
+      if (mod && e.code === "BracketLeft") {
+        if (selectedIds.length === 0) return;
+        e.preventDefault();
+        sendBackward();
+        return;
+      }
+
+      if (e.code === "Escape") {
+        e.preventDefault();
+        setTool("select");
+        return;
+      }
+
+      if (!mod && !e.altKey && !e.repeat) {
+        switch (e.code) {
+          case "KeyV":
+          case "Digit1":
+          case "Numpad1":
+            e.preventDefault();
+            setTool("select");
+            return;
+          case "KeyN":
+          case "Digit2":
+          case "Numpad2":
+            e.preventDefault();
+            setTool("postit");
+            return;
+          case "KeyR":
+          case "Digit3":
+          case "Numpad3":
+            e.preventDefault();
+            setTool("rect");
+            return;
+          case "KeyT":
+          case "Digit4":
+          case "Numpad4":
+            e.preventDefault();
+            setTool("text");
+            return;
+          case "KeyP":
+          case "Digit5":
+          case "Numpad5":
+            e.preventDefault();
+            setTool("pen");
+            return;
+          case "KeyO":
+            e.preventDefault();
+            setRectRounded((r) => !r);
+            return;
+          default:
+            break;
+        }
       }
     };
     const onKeyUp = (e: KeyboardEvent) => {
@@ -497,7 +588,15 @@ export function WhiteboardCanvas({
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("keyup", onKeyUp);
     };
-  }, [selectedIds, sendOp, undo, redo]);
+  }, [
+    selectedIds,
+    sendOp,
+    undo,
+    redo,
+    bringForward,
+    sendBackward,
+    copyLink,
+  ]);
 
   useEffect(() => {
     const onMove = (e: PointerEvent) => {
@@ -762,40 +861,6 @@ export function WhiteboardCanvas({
     sendCursor(w.x, w.y);
   };
 
-  const bringForward = () => {
-    if (selectedIds.length === 0) return;
-    let z = maxZOf(elementsRef.current) + 1;
-    const ordered = [...elementsRef.current]
-      .filter((e) => selectedIds.includes(e.id))
-      .sort((a, b) => a.z - b.z);
-    for (const node of ordered) {
-      sendOp({ kind: "update", id: node.id, patch: { z } });
-      z++;
-    }
-  };
-
-  const sendBackward = () => {
-    if (selectedIds.length === 0) return;
-    const minZ = elementsRef.current.length
-      ? Math.min(...elementsRef.current.map((x) => x.z))
-      : 0;
-    const ordered = [...elementsRef.current]
-      .filter((e) => selectedIds.includes(e.id))
-      .sort((a, b) => a.z - b.z);
-    ordered.forEach((node, i) => {
-      sendOp({ kind: "update", id: node.id, patch: { z: minZ - 1 - i } });
-    });
-  };
-
-  const copyLink = async () => {
-    try {
-      await navigator.clipboard.writeText(location.href);
-    } catch {
-      /* ignore */
-    }
-  };
-
-
   return (
     <div className="boardRoot">
       <header className="topBar">
@@ -827,8 +892,14 @@ export function WhiteboardCanvas({
                     className={"toolBtn" + (tool === k ? " active" : "")}
                     title={
                       k === "select"
-                        ? "Shift/Ctrl/⌘-click: multi-select. ⌘C/⌘V: copy & paste. ⌘Z / ⌘⇧Z: undo & redo. Paste images on the canvas."
-                        : undefined
+                        ? "Select (V or 1). Shift/⌘/Ctrl+click: multi-select. Space+drag: pan. ⌫/Del: delete. ⌘C/⌘V: copy/paste. Esc: select tool."
+                        : k === "postit"
+                          ? "Post-it (N or 2)"
+                          : k === "rect"
+                            ? "Rectangle (R or 3)"
+                            : k === "text"
+                              ? "Text (T or 4)"
+                              : "Pen (P or 5)"
                     }
                     onClick={() => setTool(k)}
                   >
@@ -839,7 +910,7 @@ export function WhiteboardCanvas({
                   type="button"
                   className={"toolBtn" + (rectRounded ? " active" : "")}
                   onClick={() => setRectRounded((r) => !r)}
-                  title="New rectangles use rounded corners"
+                  title="Rounded corners for new rectangles (O)"
                 >
                   Rounded
                 </button>
@@ -1030,7 +1101,7 @@ export function WhiteboardCanvas({
                 <button
                   type="button"
                   className="toolBtn"
-                  title="Undo (⌘Z / Ctrl+Z)"
+                  title="Undo — ⌘Z / Ctrl+Z"
                   onClick={undo}
                   disabled={!connected || !canUndo}
                 >
@@ -1039,7 +1110,7 @@ export function WhiteboardCanvas({
                 <button
                   type="button"
                   className="toolBtn"
-                  title="Redo (⌘⇧Z / Ctrl+Y)"
+                  title="Redo — ⌘⇧Z / Ctrl+⇧Z / Ctrl+Y"
                   onClick={redo}
                   disabled={!connected || !canRedo}
                 >
@@ -1048,6 +1119,7 @@ export function WhiteboardCanvas({
                 <button
                   type="button"
                   className="toolBtn"
+                  title="Bring forward — ⌘] / Ctrl+]"
                   onClick={bringForward}
                   disabled={selectedIds.length === 0}
                 >
@@ -1056,6 +1128,7 @@ export function WhiteboardCanvas({
                 <button
                   type="button"
                   className="toolBtn"
+                  title="Send backward — ⌘[ / Ctrl+["
                   onClick={sendBackward}
                   disabled={selectedIds.length === 0}
                 >
@@ -1066,7 +1139,12 @@ export function WhiteboardCanvas({
           </div>
         </div>
         <div className="spacer" />
-        <button type="button" className="toolBtn" onClick={copyLink}>
+        <button
+          type="button"
+          className="toolBtn"
+          title="Copy board URL — ⌘⇧L / Ctrl+⇧L"
+          onClick={copyLink}
+        >
           Copy link
         </button>
       </header>
