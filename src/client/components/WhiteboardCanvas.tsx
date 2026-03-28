@@ -186,10 +186,18 @@ export function WhiteboardCanvas({
   boardId: string;
   displayName: string;
 }) {
-  const { connected, revision, elements, cursors, sendOp, sendCursor } = useBoardWs(
-    boardId,
-    displayName,
-  );
+  const {
+    connected,
+    revision,
+    elements,
+    cursors,
+    sendOp,
+    sendCursor,
+    undo,
+    redo,
+    canUndo,
+    canRedo,
+  } = useBoardWs(boardId, displayName);
   const elementsRef = useRef(elements);
   elementsRef.current = elements;
 
@@ -462,6 +470,35 @@ export function WhiteboardCanvas({
         }
         setSelectedIds([]);
       }
+      if ((e.metaKey || e.ctrlKey) && (e.key === "z" || e.key === "Z")) {
+        const t = e.target as HTMLElement | null;
+        if (
+          t &&
+          (t.tagName === "INPUT" ||
+            t.tagName === "TEXTAREA" ||
+            t.tagName === "SELECT" ||
+            t.isContentEditable)
+        ) {
+          return;
+        }
+        e.preventDefault();
+        if (e.shiftKey) redo();
+        else undo();
+      }
+      if ((e.metaKey || e.ctrlKey) && (e.key === "y" || e.key === "Y")) {
+        const t = e.target as HTMLElement | null;
+        if (
+          t &&
+          (t.tagName === "INPUT" ||
+            t.tagName === "TEXTAREA" ||
+            t.tagName === "SELECT" ||
+            t.isContentEditable)
+        ) {
+          return;
+        }
+        e.preventDefault();
+        redo();
+      }
     };
     const onKeyUp = (e: KeyboardEvent) => {
       if (e.code === "Space") setSpaceDown(false);
@@ -472,7 +509,7 @@ export function WhiteboardCanvas({
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("keyup", onKeyUp);
     };
-  }, [selectedIds, sendOp]);
+  }, [selectedIds, sendOp, undo, redo]);
 
   useEffect(() => {
     const onMove = (e: PointerEvent) => {
@@ -802,7 +839,7 @@ export function WhiteboardCanvas({
                     className={"toolBtn" + (tool === k ? " active" : "")}
                     title={
                       k === "select"
-                        ? "Shift/Ctrl/⌘-click: multi-select. ⌘C/⌘V: copy & paste shapes. Paste images on the canvas."
+                        ? "Shift/Ctrl/⌘-click: multi-select. ⌘C/⌘V: copy & paste. ⌘Z / ⌘⇧Z: undo & redo. Paste images on the canvas."
                         : undefined
                     }
                     onClick={() => setTool(k)}
@@ -1002,6 +1039,24 @@ export function WhiteboardCanvas({
             <div className="toolbarSectionHead">Layer</div>
             <div className="toolbarSectionBody">
               <div className="toolGroup">
+                <button
+                  type="button"
+                  className="toolBtn"
+                  title="Undo (⌘Z / Ctrl+Z)"
+                  onClick={undo}
+                  disabled={!connected || !canUndo}
+                >
+                  Undo
+                </button>
+                <button
+                  type="button"
+                  className="toolBtn"
+                  title="Redo (⌘⇧Z / Ctrl+Y)"
+                  onClick={redo}
+                  disabled={!connected || !canRedo}
+                >
+                  Redo
+                </button>
                 <button
                   type="button"
                   className="toolBtn"

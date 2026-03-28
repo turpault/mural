@@ -1,6 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { BoardElement, ClientOpMessage, ServerMessage } from "../shared/protocol";
 import { applyPatchToElements } from "./boardUtils";
+import {
+  inverseOpForState,
+  type HistoryEntry,
+  pushUndoEntry,
+} from "./boardHistory";
 
 const SESSION_KEY = "whiteboard_session";
 
@@ -22,6 +27,20 @@ export function useBoardWs(boardId: string, displayName: string) {
     { name: string; sessionId: string; boardX: number; boardY: number }[]
   >([]);
   const wsRef = useRef<WebSocket | null>(null);
+  const elementsRef = useRef<BoardElement[]>([]);
+  elementsRef.current = elements;
+
+  const undoStackRef = useRef<HistoryEntry[]>([]);
+  const redoStackRef = useRef<HistoryEntry[]>([]);
+  const [undoLen, setUndoLen] = useState(0);
+  const [redoLen, setRedoLen] = useState(0);
+
+  const clearHistory = useCallback(() => {
+    undoStackRef.current = [];
+    redoStackRef.current = [];
+    setUndoLen(0);
+    setRedoLen(0);
+  }, []);
 
   useEffect(() => {
     const proto = location.protocol === "https:" ? "wss:" : "ws:";
@@ -33,6 +52,7 @@ export function useBoardWs(boardId: string, displayName: string) {
     ws.onmessage = (ev) => {
       const msg = JSON.parse(ev.data) as ServerMessage;
       if (msg.t === "snapshot") {
+        clearHistory();
         setRevision(msg.revision);
         setElements(msg.elements);
       } else if (msg.t === "patch") {
@@ -46,16 +66,56 @@ export function useBoardWs(boardId: string, displayName: string) {
       ws.close();
       wsRef.current = null;
     };
-  }, [boardId, sessionId]);
+  }, [boardId, sessionId, clearHistory]);
 
   const sendOp = useCallback(
     (op: ClientOpMessage["op"]) => {
       const ws = wsRef.current;
       if (!ws || ws.readyState !== WebSocket.OPEN) return;
+      const inv = inverseOpForState(op, elementsRef.current);
+      if (inv) {
+        undoStackRef.current = pushUndoEntry(undoStackRef.current, {
+          forward: op,
+          inverse: inv,
+        });
+        redoStackRef.current = [];
+        setUndoLen(undoStackRef.current.length);
+        setRedoLen(0);
+      }
       ws.send(JSON.stringify({ t: "op", name: displayName, op } satisfies ClientOpMessage));
     },
     [displayName],
   );
+
+  const undo = useCallback(() => {
+    const ws = wsRef.current;
+    if (!ws || ws.readyState !== WebSocket.OPEN) return;
+    const stack = undoStackRef.current;
+    if (stack.length === 0) return;
+    const entry = stack[stack.length - 1]!;
+    undoStackRef.current = stack.slice(0, -1);
+    redoStackRef.current = pushUndoEntry(redoStackRef.current, entry);
+    setUndoLen(undoStackRef.current.length);
+    setRedoLen(redoStackRef.current.length);
+    ws.send(
+      JSON.stringify({ t: "op", name: displayName, op: entry.inverse } satisfies ClientOpMessage),
+    );
+  }, [displayName]);
+
+  const redo = useCallback(() => {
+    const ws = wsRef.current;
+    if (!ws || ws.readyState !== WebSocket.OPEN) return;
+    const stack = redoStackRef.current;
+    if (stack.length === 0) return;
+    const entry = stack[stack.length - 1]!;
+    redoStackRef.current = stack.slice(0, -1);
+    undoStackRef.current = pushUndoEntry(undoStackRef.current, entry);
+    setUndoLen(undoStackRef.current.length);
+    setRedoLen(redoStackRef.current.length);
+    ws.send(
+      JSON.stringify({ t: "op", name: displayName, op: entry.forward } satisfies ClientOpMessage),
+    );
+  }, [displayName]);
 
   const sendCursor = useCallback(
     (boardX: number, boardY: number) => {
@@ -74,5 +134,16 @@ export function useBoardWs(boardId: string, displayName: string) {
     [displayName, sessionId],
   );
 
-  return { connected, revision, elements, cursors, sendOp, sendCursor };
+  return {
+    connected,
+    revision,
+    elements,
+    cursors,
+    sendOp,
+    sendCursor,
+    undo,
+    redo,
+    canUndo: undoLen > 0,
+    canRedo: redoLen > 0,
+  };
 }
