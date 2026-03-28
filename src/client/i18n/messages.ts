@@ -41,7 +41,7 @@ export const EN_MESSAGES = {
   "tool.text": "Text",
   "tool.pen": "Pen",
   "tool.hintSelect":
-    "Select (V or 1). Shift/⌘/Ctrl+click: multi-select. ⌘A/Ctrl+A: select all. Space+drag: pan. ⌫/Del: delete. ⌘C/⌘V: copy/paste. Esc: select tool.",
+    "Select (V or 1). Shift/⌘/Ctrl+click: multi-select. ⌘A/Ctrl+A: select all. Space+drag or trackpad two-finger: pan. Pinch or Ctrl+wheel: zoom. ⌫/Del: delete. ⌘C/⌘V: copy/paste. Esc: select tool.",
   "tool.hintPostit":
     "Post-it (N or 2). Click empty canvas to add. Edge hover selects like Select tool.",
   "tool.hintRect":
@@ -157,7 +157,7 @@ export const FR_MESSAGES: Record<MessageKey, string> = {
   "tool.text": "Texte",
   "tool.pen": "Stylo",
   "tool.hintSelect":
-    "Sélection (V ou 1). Maj/⌘/Ctrl+clic : multi-sélection. ⌘A/Ctrl+A : tout sélectionner. Espace+glisser : panoramique. ⌫/Suppr : supprimer. ⌘C/⌘V : copier/coller. Échap : outil sélection.",
+    "Sélection (V ou 1). Maj/⌘/Ctrl+clic : multi-sélection. ⌘A/Ctrl+A : tout sélectionner. Espace+glisser ou piste tactile deux doigts : panoramique. Pincement ou molette+Ctrl : zoom. ⌫/Suppr : supprimer. ⌘C/⌘V : copier/coller. Échap : outil sélection.",
   "tool.hintPostit":
     "Post-it (N ou 2). Clic sur le vide pour ajouter. Au bord : sélection comme l’outil Sélection.",
   "tool.hintRect":

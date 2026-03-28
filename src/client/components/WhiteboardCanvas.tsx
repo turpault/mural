@@ -1446,21 +1446,44 @@ export function WhiteboardCanvas({
     };
   }, [allocateZ, flushMove, flushResize, scheduleMove, scheduleResize, sendOp]);
 
-  const onWheel = (e: React.WheelEvent) => {
-    e.preventDefault();
+  useEffect(() => {
     const vp = viewportRef.current;
     if (!vp) return;
-    const rect = vp.getBoundingClientRect();
-    const mx = e.clientX - rect.left;
-    const my = e.clientY - rect.top;
-    const v = viewRef.current;
-    const wx = (mx - v.x) / v.scale;
-    const wy = (my - v.y) / v.scale;
-    const delta = e.deltaY;
-    const factor = delta < 0 ? 1.08 : 1 / 1.08;
-    const ns = clampScale(v.scale * factor);
-    setView({ x: mx - wx * ns, y: my - wy * ns, scale: ns });
-  };
+    const onWheelNative = (e: WheelEvent) => {
+      e.preventDefault();
+      const rect = vp.getBoundingClientRect();
+      const mx = e.clientX - rect.left;
+      const my = e.clientY - rect.top;
+      const v = viewRef.current;
+      let dx = e.deltaX;
+      let dy = e.deltaY;
+      if (e.deltaMode === WheelEvent.DOM_DELTA_LINE) {
+        dx *= 16;
+        dy *= 16;
+      } else if (e.deltaMode === WheelEvent.DOM_DELTA_PAGE) {
+        dx *= rect.width;
+        dy *= rect.height;
+      }
+      /* Pinch-to-zoom and Ctrl+wheel: zoom toward cursor (Chromium sets ctrlKey for trackpad pinch). */
+      if (e.ctrlKey) {
+        const wx = (mx - v.x) / v.scale;
+        const wy = (my - v.y) / v.scale;
+        const delta = dy;
+        const factor = delta < 0 ? 1.08 : 1 / 1.08;
+        const ns = clampScale(v.scale * factor);
+        setView({ x: mx - wx * ns, y: my - wy * ns, scale: ns });
+        return;
+      }
+      /* Two-finger scroll (trackpad) and plain mouse wheel: pan. */
+      setView((prev) => ({
+        ...prev,
+        x: prev.x - dx,
+        y: prev.y - dy,
+      }));
+    };
+    vp.addEventListener("wheel", onWheelNative, { passive: false });
+    return () => vp.removeEventListener("wheel", onWheelNative);
+  }, []);
 
   const onViewportDown = (e: React.PointerEvent) => {
     const vp = viewportRef.current;
@@ -2122,7 +2145,6 @@ export function WhiteboardCanvas({
         role="region"
         aria-label={t("canvas.aria")}
         tabIndex={-1}
-        onWheel={onWheel}
         onPointerDown={onViewportDown}
         onPointerMove={onViewportMove}
         onPointerLeave={onViewportPointerLeave}
