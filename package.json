@@ -2,6 +2,9 @@
   "name": "collab-whiteboard",
   "type": "module",
   "private": true,
+  "engines": {
+    "bun": ">=1.2.3"
+  },
   "scripts": {
     "dev": "bun run src/server.ts",
     "start": "bun run src/server.ts",

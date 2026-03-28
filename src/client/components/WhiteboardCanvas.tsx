@@ -505,6 +505,9 @@ export function WhiteboardCanvas({
         <span className={connected ? "badge on" : "badge"}>
           {connected ? "Live" : "Connecting…"}
         </span>
+        <span className="badge" title={boardId}>
+          board {boardId.length > 14 ? `${boardId.slice(0, 12)}…` : boardId}
+        </span>
         <span className="badge">{displayName}</span>
         <span className="badge">rev {revision}</span>
         <div className="toolGroup">
