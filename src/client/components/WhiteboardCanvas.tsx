@@ -642,16 +642,8 @@ export function WhiteboardCanvas({
     }
   }, []);
 
-  const beginSelectDragFromPointer = useCallback(
+  const startMoveGestureFromPointer = useCallback(
     (e: React.PointerEvent, el: BoardElement, nextSel: string[]) => {
-      setSelectedIds(nextSel);
-      if (!nextSel.includes(el.id)) return;
-
-      const anyLocked = nextSel.some((id) =>
-        isBoardElementLocked(elementsRef.current.find((x) => x.id === id)),
-      );
-      if (anyLocked) return;
-
       const vp = viewportRef.current;
       if (!vp) return;
       const rect = vp.getBoundingClientRect();
@@ -682,6 +674,21 @@ export function WhiteboardCanvas({
       (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
     },
     [optimisticLayoutById],
+  );
+
+  const beginSelectDragFromPointer = useCallback(
+    (e: React.PointerEvent, el: BoardElement, nextSel: string[]) => {
+      setSelectedIds(nextSel);
+      if (!nextSel.includes(el.id)) return;
+
+      const anyLocked = nextSel.some((id) =>
+        isBoardElementLocked(elementsRef.current.find((x) => x.id === id)),
+      );
+      if (anyLocked) return;
+
+      startMoveGestureFromPointer(e, el, nextSel);
+    },
+    [startMoveGestureFromPointer],
   );
 
   useEffect(() => {
@@ -988,10 +995,11 @@ export function WhiteboardCanvas({
       return;
     }
     if (tool === "text") {
+      const id = crypto.randomUUID();
       sendOp({
         kind: "add",
         element: {
-          id: crypto.randomUUID(),
+          id,
           type: "text",
           x: w.x - 80,
           y: w.y - 20,
@@ -1004,6 +1012,7 @@ export function WhiteboardCanvas({
           fontFamily: textFont,
         },
       });
+      setSelectedIds([id]);
       return;
     }
     if (tool === "pen") {
@@ -1030,7 +1039,21 @@ export function WhiteboardCanvas({
       } else {
         nextSel = [el.id];
       }
-      beginSelectDragFromPointer(e, el, nextSel);
+      setSelectedIds(nextSel);
+      if (!nextSel.includes(el.id)) return;
+
+      const anyLocked = nextSel.some((id) =>
+        isBoardElementLocked(elementsRef.current.find((x) => x.id === id)),
+      );
+      if (anyLocked) return;
+
+      const t = e.target as HTMLElement;
+      const hitInnerEditor =
+        (el.type === "text" && t.tagName === "INPUT") ||
+        (el.type === "postit" && t.tagName === "TEXTAREA");
+      if (hitInnerEditor) return;
+
+      startMoveGestureFromPointer(e, el, nextSel);
       return;
     }
 
@@ -1223,6 +1246,9 @@ export function WhiteboardCanvas({
                       }
                     }}
                   >
+                    {!TEXT_FONT_OPTIONS.some((o) => o.value === textFont) && (
+                      <option value={textFont}>Current</option>
+                    )}
                     {TEXT_FONT_OPTIONS.map((o) => (
                       <option key={o.value} value={o.value}>
                         {o.label}
@@ -1618,7 +1644,7 @@ function BoardItem({
             cursor: "inherit",
           }}
           onPointerDown={(e) => {
-            if (!locked) e.stopPropagation();
+            if (!locked && tool !== "select") e.stopPropagation();
           }}
         />
         {safeExternalUrl(el.linkUrl) && (
@@ -1717,7 +1743,7 @@ function BoardItem({
             cursor: "inherit",
           }}
           onPointerDown={(e) => {
-            if (!locked) e.stopPropagation();
+            if (!locked && tool !== "select") e.stopPropagation();
           }}
         />
       </div>
