@@ -64,6 +64,9 @@ const server = Bun.serve<SocketData>({
   },
   async fetch(req, srv) {
     const url = new URL(req.url);
+    if (url.pathname === "/health") {
+      return Response.json({ status: "ok" });
+    }
     if (url.pathname === "/ws") {
       const boardId = sanitizeBoardId(url.searchParams.get("boardId"));
       if (!boardId) return new Response("Missing boardId", { status: 400 });
